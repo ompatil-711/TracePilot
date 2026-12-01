@@ -1,0 +1,11 @@
+dist/
+build/
+coverage/
+package-lock.json
+
+# private notes: leave them as written
+PROJECT_PLAN.md
+CLAUDE.md
+docs/PROGRESS.md
+docs/PLAN_UPDATES.md
+docs/LEARNING.md

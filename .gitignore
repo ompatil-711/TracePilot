@@ -1,0 +1,32 @@
+# dependencies and build output
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+.vercel/
+
+# secrets and local settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# logs and local data
+*.log
+*.dump
+.DS_Store
+Thumbs.db
+
+# private planning and AI-session notes
+PROJECT_PLAN.md
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+docs/PROGRESS.md
+docs/PLAN_UPDATES.md
+docs/LEARNING.md
+docs/*.pdf

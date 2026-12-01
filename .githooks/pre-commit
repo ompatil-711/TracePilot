@@ -1,0 +1,20 @@
+#!/bin/sh
+# Runs before every commit. If any check fails, the commit is stopped.
+set -e
+
+# Where is Gitleaks? First this repo's Git setting, then the PATH.
+GITLEAKS="$(git config --get tracepilot.gitleaks || command -v gitleaks || true)"
+
+if [ -z "$GITLEAKS" ]; then
+  echo "pre-commit: Gitleaks was not found, so the commit is blocked."
+  echo "Set its location: git config tracepilot.gitleaks \"D:/Tools/gitleaks/gitleaks.exe\""
+  exit 1
+fi
+
+echo "pre-commit: checking staged changes for secrets"
+# --redact hides any found secret in the output.
+"$GITLEAKS" git --pre-commit --staged --redact --verbose
+
+echo "pre-commit: lint and format check"
+npm run lint
+npm run format:check

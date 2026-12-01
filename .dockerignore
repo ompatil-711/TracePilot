@@ -1,0 +1,16 @@
+# never copy these into a Docker image
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/*.log
+.git
+.claude
+CLAUDE.md
+CLAUDE.local.md
+PROJECT_PLAN.md
+docs
