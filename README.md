@@ -66,7 +66,7 @@ There is no app or server to start yet.
    ```
 
 The hook blocks the commit if Gitleaks cannot be found. No scanner catches every secret, so keep
-real values in `.env`, which Git ignores. `.env.example` shows setting names with placeholder values.
+real values in `.env`, which Git ignores.
 
 ## License
 
