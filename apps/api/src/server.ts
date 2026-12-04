@@ -1,7 +1,17 @@
 import { createApp } from "./app.js";
 import { loadEnv } from "./config/env.js";
+import { createDataSource } from "./db/data-source.js";
 
 const env = loadEnv(process.env);
+const dataSource = createDataSource(env);
+
+try {
+  await dataSource.initialize();
+} catch (error) {
+  console.error(`Could not connect to the database: ${describeError(error)}`);
+  process.exit(1);
+}
+console.log("Connected to the database");
 
 const server = createApp().listen(env.PORT, (error) => {
   if (error) {
@@ -11,9 +21,17 @@ const server = createApp().listen(env.PORT, (error) => {
   console.log(`API listening on http://localhost:${env.PORT}`);
 });
 
-// Hosts send SIGTERM before stopping the app: finish open requests, then exit.
 function shutdown() {
-  server.close(() => process.exit(0));
+  server.close(() => {
+    void dataSource.destroy().finally(() => process.exit(0));
+  });
 }
 process.once("SIGTERM", shutdown);
 process.once("SIGINT", shutdown);
+
+function describeError(error: unknown): string {
+  if (error instanceof AggregateError && error.message === "") {
+    return error.errors.map(describeError).join("; ");
+  }
+  return error instanceof Error ? error.message : String(error);
+}
