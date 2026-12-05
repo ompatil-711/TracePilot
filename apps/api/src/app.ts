@@ -11,6 +11,7 @@ import { deriveKeys } from "./auth/crypto.js";
 import { requireAuth } from "./auth/require-auth.js";
 import type { Env } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./http/error-handler.js";
+import { createAuthLimits, DEFAULT_AUTH_LIMITS, type AuthLimitConfig } from "./http/rate-limits.js";
 import { requestIdFor } from "./http/request-id.js";
 import { meRouter } from "./me/me-routes.js";
 import { projectsRouter } from "./projects/project-routes.js";
@@ -19,9 +20,10 @@ export interface AppDeps {
   env: Pick<Env, "NODE_ENV" | "CORS_ORIGINS" | "TRUST_PROXY_HOPS" | "AUTH_SECRET">;
   logger: Logger;
   db: DataSource;
+  authLimits?: AuthLimitConfig;
 }
 
-export function createApp({ env, logger, db }: AppDeps) {
+export function createApp({ env, logger, db, authLimits = DEFAULT_AUTH_LIMITS }: AppDeps) {
   const keys = deriveKeys(env.AUTH_SECRET);
   const app = express();
   app.disable("x-powered-by");
@@ -64,7 +66,26 @@ export function createApp({ env, logger, db }: AppDeps) {
     res.json({ status: "ok" });
   });
 
-  app.use("/v1/auth", authRouter(new AuthService(db, keys), env.NODE_ENV === "production"));
+  app.get("/ready", async (req, res) => {
+    try {
+      await db.query("SELECT 1");
+      res.json({ status: "ready" });
+    } catch (error) {
+      req.log.error({ err: error }, "Readiness check failed");
+      res.status(503).json({
+        error: { code: "NOT_READY", message: "The database is not reachable", requestId: req.id },
+      });
+    }
+  });
+
+  app.use(
+    "/v1/auth",
+    authRouter(
+      new AuthService(db, keys),
+      env.NODE_ENV === "production",
+      createAuthLimits(authLimits),
+    ),
+  );
   const authenticated = requireAuth(db, keys.jwtKey);
   app.use("/v1/me", meRouter(db, authenticated));
   app.use("/v1/projects", projectsRouter(db, authenticated));

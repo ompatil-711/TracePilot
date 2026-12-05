@@ -1,5 +1,6 @@
 import { Router, type CookieOptions, type Request, type Response } from "express";
 import { z } from "zod";
+import type { AuthLimits } from "../http/rate-limits.js";
 import { validate } from "../http/validate.js";
 import type { AuthService, RequestMeta, Session } from "./auth-service.js";
 
@@ -22,7 +23,11 @@ function metaOf(req: Request): RequestMeta {
   return { ip: req.ip, userAgent: req.get("user-agent") };
 }
 
-export function authRouter(service: AuthService, secureCookies: boolean): Router {
+export function authRouter(
+  service: AuthService,
+  secureCookies: boolean,
+  limits: AuthLimits,
+): Router {
   const router = Router();
   const cookieOptions: CookieOptions = {
     httpOnly: true,
@@ -49,17 +54,17 @@ export function authRouter(service: AuthService, secureCookies: boolean): Router
     return typeof value === "string" && value.length > 0 && value.length <= 128 ? value : undefined;
   }
 
-  router.post("/signup", async (req, res) => {
+  router.post("/signup", limits.signup, async (req, res) => {
     const body = validate(signupSchema, req.body);
     sendSession(res, await service.signup(body, metaOf(req)), 201);
   });
 
-  router.post("/login", async (req, res) => {
+  router.post("/login", ...limits.login, async (req, res) => {
     const body = validate(loginSchema, req.body);
     sendSession(res, await service.login(body, metaOf(req)));
   });
 
-  router.post("/refresh", async (req, res) => {
+  router.post("/refresh", limits.refresh, async (req, res) => {
     const token = refreshTokenOf(req);
     if (!token) {
       res.clearCookie(REFRESH_COOKIE, cookieOptions);

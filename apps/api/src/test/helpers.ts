@@ -4,6 +4,7 @@ import { DataSource, type DataSource as DataSourceType } from "typeorm";
 import { createApp } from "../app.js";
 import { hashPassword, sha256Hex } from "../auth/crypto.js";
 import { Invite } from "../db/entities/invite.js";
+import type { AuthLimitConfig } from "../http/rate-limits.js";
 import { User, type UserRole } from "../db/entities/user.js";
 
 export const silentLogger = pino({ level: "silent" });
@@ -11,11 +12,20 @@ export const TEST_AUTH_SECRET = "t".repeat(48);
 
 const unusedDatabase = new DataSource({ type: "postgres" });
 
+const RELAXED_LIMITS: AuthLimitConfig = {
+  signupPerHour: 1000,
+  loginFailuresPerIp: 1000,
+  loginFailuresPerEmail: 1000,
+  refreshPerIp: 1000,
+};
+
 export function testApp(
   db: DataSourceType = unusedDatabase,
   corsOrigins: string[] = ["http://localhost:5173"],
+  authLimits: AuthLimitConfig = RELAXED_LIMITS,
 ) {
   return createApp({
+    authLimits,
     env: {
       NODE_ENV: "test",
       CORS_ORIGINS: corsOrigins,
