@@ -12,7 +12,7 @@ export default defineConfig(
     languageOptions: {
       parserOptions: {
         // Lets rules use TypeScript's type information.
-        projectService: true,
+        projectService: { allowDefaultProject: ["apps/*/vitest.config.ts"] },
         tsconfigRootDir: import.meta.dirname,
       },
     },

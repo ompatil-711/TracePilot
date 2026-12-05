@@ -1,18 +1,26 @@
+import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import type { Logger } from "pino";
 import { pinoHttp } from "pino-http";
+import type { DataSource } from "typeorm";
+import { authRouter } from "./auth/auth-routes.js";
+import { AuthService } from "./auth/auth-service.js";
+import { deriveKeys } from "./auth/crypto.js";
 import type { Env } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./http/error-handler.js";
 import { requestIdFor } from "./http/request-id.js";
+import { meRouter } from "./me/me-routes.js";
 
 export interface AppDeps {
-  env: Pick<Env, "CORS_ORIGINS" | "TRUST_PROXY_HOPS">;
+  env: Pick<Env, "NODE_ENV" | "CORS_ORIGINS" | "TRUST_PROXY_HOPS" | "AUTH_SECRET">;
   logger: Logger;
+  db: DataSource;
 }
 
-export function createApp({ env, logger }: AppDeps) {
+export function createApp({ env, logger, db }: AppDeps) {
+  const keys = deriveKeys(env.AUTH_SECRET);
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", env.TRUST_PROXY_HOPS);
@@ -48,10 +56,14 @@ export function createApp({ env, logger }: AppDeps) {
     next();
   });
   app.use(express.json({ limit: "100kb" }));
+  app.use(cookieParser());
 
   app.get("/health", (_req, res) => {
     res.json({ status: "ok" });
   });
+
+  app.use("/v1/auth", authRouter(new AuthService(db, keys), env.NODE_ENV === "production"));
+  app.use("/v1", meRouter(db, keys.jwtKey));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

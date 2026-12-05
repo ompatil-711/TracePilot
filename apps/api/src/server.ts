@@ -15,7 +15,7 @@ try {
 }
 logger.info("Connected to the database");
 
-const server = createApp({ env, logger }).listen(env.PORT, (error) => {
+const server = createApp({ env, logger, db: dataSource }).listen(env.PORT, (error) => {
   if (error) {
     logger.fatal(`Could not start the API: ${error.message}`);
     process.exit(1);

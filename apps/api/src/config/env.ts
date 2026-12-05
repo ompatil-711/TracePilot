@@ -20,6 +20,7 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
   CORS_ORIGINS: originList,
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+  AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters"),
 });
 
 export type Env = z.infer<typeof envSchema>;
