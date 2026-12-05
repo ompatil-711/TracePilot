@@ -7,8 +7,9 @@
     "node": ">=22.19.0"
   },
   "workspaces": [
-    "apps/*",
-    "packages/*"
+    "packages/shared",
+    "packages/pipeline",
+    "apps/api"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
