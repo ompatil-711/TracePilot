@@ -1,13 +1,26 @@
 import { ApiKey } from "./api-key.js";
 import { AuditLog } from "./audit-log.js";
+import { ErrorEvent } from "./event.js";
 import { Invite } from "./invite.js";
+import { Issue } from "./issue.js";
 import { ProjectMember } from "./project-member.js";
 import { Project } from "./project.js";
 import { RefreshToken } from "./refresh-token.js";
 import { UsageCounter } from "./usage-counter.js";
 import { User } from "./user.js";
 
-export { ApiKey, AuditLog, Invite, Project, ProjectMember, RefreshToken, UsageCounter, User };
+export {
+  ApiKey,
+  AuditLog,
+  ErrorEvent,
+  Invite,
+  Issue,
+  Project,
+  ProjectMember,
+  RefreshToken,
+  UsageCounter,
+  User,
+};
 
 export const entities = [
   User,
@@ -18,4 +31,6 @@ export const entities = [
   ApiKey,
   AuditLog,
   UsageCounter,
+  Issue,
+  ErrorEvent,
 ];
