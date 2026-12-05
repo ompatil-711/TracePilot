@@ -8,10 +8,12 @@ import type { DataSource } from "typeorm";
 import { authRouter } from "./auth/auth-routes.js";
 import { AuthService } from "./auth/auth-service.js";
 import { deriveKeys } from "./auth/crypto.js";
+import { requireAuth } from "./auth/require-auth.js";
 import type { Env } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./http/error-handler.js";
 import { requestIdFor } from "./http/request-id.js";
 import { meRouter } from "./me/me-routes.js";
+import { projectsRouter } from "./projects/project-routes.js";
 
 export interface AppDeps {
   env: Pick<Env, "NODE_ENV" | "CORS_ORIGINS" | "TRUST_PROXY_HOPS" | "AUTH_SECRET">;
@@ -63,7 +65,9 @@ export function createApp({ env, logger, db }: AppDeps) {
   });
 
   app.use("/v1/auth", authRouter(new AuthService(db, keys), env.NODE_ENV === "production"));
-  app.use("/v1", meRouter(db, keys.jwtKey));
+  const authenticated = requireAuth(db, keys.jwtKey);
+  app.use("/v1/me", meRouter(db, authenticated));
+  app.use("/v1/projects", projectsRouter(db, authenticated));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

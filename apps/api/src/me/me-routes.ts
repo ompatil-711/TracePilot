@@ -1,13 +1,15 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import type { DataSource } from "typeorm";
 import { toPublicUser } from "../auth/auth-service.js";
-import { authOf, requireAuth } from "../auth/require-auth.js";
+import { authOf } from "../auth/require-auth.js";
 import { ProjectMember } from "../db/entities/project-member.js";
+import { toProjectView } from "../projects/project-routes.js";
 
-export function meRouter(db: DataSource, jwtKey: Uint8Array): Router {
+export function meRouter(db: DataSource, requireAuth: RequestHandler): Router {
   const router = Router();
+  router.use(requireAuth);
 
-  router.get("/me", requireAuth(db, jwtKey), async (req, res) => {
+  router.get("/", async (req, res) => {
     const { user } = authOf(req);
     const memberships = await db.getRepository(ProjectMember).find({
       where: { userId: user.id },
@@ -16,13 +18,7 @@ export function meRouter(db: DataSource, jwtKey: Uint8Array): Router {
     });
     res.json({
       user: toPublicUser(user),
-      projects: memberships.map((membership) => ({
-        id: membership.projectId,
-        name: membership.project?.name,
-        slug: membership.project?.slug,
-        kind: membership.project?.kind,
-        role: membership.role,
-      })),
+      projects: memberships.flatMap((m) => (m.project ? [toProjectView(m.project, m.role)] : [])),
     });
   });
 

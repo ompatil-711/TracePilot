@@ -1,4 +1,5 @@
 import { pino } from "pino";
+import request from "supertest";
 import { DataSource, type DataSource as DataSourceType } from "typeorm";
 import { createApp } from "../app.js";
 import { hashPassword, sha256Hex } from "../auth/crypto.js";
@@ -73,4 +74,15 @@ export function cookieFrom(res: { headers: Record<string, unknown> }, name: stri
   const cookies = Array.isArray(raw) ? raw.filter((c): c is string => typeof c === "string") : [];
   const match = cookies.find((cookie) => cookie.startsWith(`${name}=`));
   return match ? { header: match, pair: match.split(";")[0] ?? "" } : undefined;
+}
+
+export async function loginToken(
+  app: ReturnType<typeof testApp>,
+  email: string,
+  password: string,
+): Promise<string> {
+  const res = await request(app).post("/v1/auth/login").send({ email, password });
+  const body = res.body as { accessToken?: string };
+  if (res.status !== 200 || !body.accessToken) throw new Error(`login failed for ${email}`);
+  return body.accessToken;
 }
