@@ -1,0 +1,51 @@
+import { UnrecoverableError, Worker } from "bullmq";
+import type { Redis } from "ioredis";
+import type { Logger } from "pino";
+import type { DataSource } from "typeorm";
+import { EVENTS_QUEUE, type IngestJob } from "../queue/events-queue.js";
+import { InvalidJobError, processEvent } from "./process-event.js";
+
+export interface WorkerDeps {
+  db: DataSource;
+  connection: Redis;
+  logger: Logger;
+  prefix?: string;
+  concurrency?: number;
+}
+
+export function startEventsWorker({
+  db,
+  connection,
+  logger,
+  prefix = "tracepilot",
+  concurrency = 5,
+}: WorkerDeps): Worker<IngestJob, void, "event"> {
+  const worker = new Worker<IngestJob, void, "event">(
+    EVENTS_QUEUE,
+    async (job) => {
+      try {
+        const result = await processEvent(db, job.data);
+        logger.debug(
+          { jobId: job.id, issueId: result.issueId, inserted: result.inserted },
+          "Event processed",
+        );
+      } catch (error) {
+        if (error instanceof InvalidJobError) throw new UnrecoverableError(error.message);
+        throw error;
+      }
+    },
+    { connection, prefix, concurrency, maxStalledCount: 2 },
+  );
+
+  worker.on("failed", (job, error) => {
+    logger.warn(
+      { jobId: job?.id, attempts: job?.attemptsMade, reason: error.message },
+      "Event job failed",
+    );
+  });
+  worker.on("error", (error) => {
+    logger.error({ err: error }, "Worker error");
+  });
+
+  return worker;
+}

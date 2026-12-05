@@ -23,6 +23,7 @@ const envSchema = z.object({
   AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters"),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   TESTER_INGEST_ENABLED: z.stringbool().default(true),
+  RUN_WORKER: z.stringbool().default(false),
 });
 
 export type Env = z.infer<typeof envSchema>;

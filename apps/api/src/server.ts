@@ -4,6 +4,7 @@ import { createDataSource } from "./db/data-source.js";
 import { createLogger } from "./logger.js";
 import { createEventsQueue } from "./queue/events-queue.js";
 import { createRedis } from "./queue/redis.js";
+import { startEventsWorker } from "./worker/events-worker.js";
 
 const env = loadEnv(process.env);
 const logger = createLogger(env);
@@ -29,6 +30,12 @@ logger.info("Connected to Redis");
 
 const queue = createEventsQueue(redis);
 
+const workerConnection = env.RUN_WORKER ? createRedis(env.REDIS_URL, { forWorker: true }) : null;
+const worker = workerConnection
+  ? startEventsWorker({ db: dataSource, connection: workerConnection, logger })
+  : null;
+if (worker) logger.info("Events worker running inside the API (RUN_WORKER=true)");
+
 const server = createApp({ env, logger, db: dataSource, redis, queue }).listen(
   env.PORT,
   (error) => {
@@ -43,8 +50,9 @@ const server = createApp({ env, logger, db: dataSource, redis, queue }).listen(
 function shutdown(signal: string) {
   logger.info(`Received ${signal}, shutting down`);
   server.close(() => {
-    void Promise.allSettled([queue.close(), dataSource.destroy()])
-      .then(() => redis.quit())
+    void Promise.allSettled([worker?.close(), queue.close()])
+      .then(() => dataSource.destroy())
+      .then(() => Promise.allSettled([redis.quit(), workerConnection?.quit()]))
       .finally(() => process.exit(0));
   });
 }
