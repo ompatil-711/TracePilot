@@ -1,33 +1,36 @@
 import { createApp } from "./app.js";
 import { loadEnv } from "./config/env.js";
 import { createDataSource } from "./db/data-source.js";
+import { createLogger } from "./logger.js";
 
 const env = loadEnv(process.env);
+const logger = createLogger(env);
 const dataSource = createDataSource(env);
 
 try {
   await dataSource.initialize();
 } catch (error) {
-  console.error(`Could not connect to the database: ${describeError(error)}`);
+  logger.fatal(`Could not connect to the database: ${describeError(error)}`);
   process.exit(1);
 }
-console.log("Connected to the database");
+logger.info("Connected to the database");
 
-const server = createApp().listen(env.PORT, (error) => {
+const server = createApp({ env, logger }).listen(env.PORT, (error) => {
   if (error) {
-    console.error(`Could not start the API: ${error.message}`);
+    logger.fatal(`Could not start the API: ${error.message}`);
     process.exit(1);
   }
-  console.log(`API listening on http://localhost:${env.PORT}`);
+  logger.info(`API listening on http://localhost:${env.PORT}`);
 });
 
-function shutdown() {
+function shutdown(signal: string) {
+  logger.info(`Received ${signal}, shutting down`);
   server.close(() => {
     void dataSource.destroy().finally(() => process.exit(0));
   });
 }
-process.once("SIGTERM", shutdown);
-process.once("SIGINT", shutdown);
+process.once("SIGTERM", () => shutdown("SIGTERM"));
+process.once("SIGINT", () => shutdown("SIGINT"));
 
 function describeError(error: unknown): string {
   if (error instanceof AggregateError && error.message === "") {
