@@ -22,7 +22,7 @@ beforeEach(async () => {
   await createUser(db, { email: "om@example.com", password: PASSWORD });
 });
 
-const realLimitsApp = () => testApp(db, ["http://localhost:5173"], DEFAULT_AUTH_LIMITS);
+const realLimitsApp = () => testApp(db, { authLimits: DEFAULT_AUTH_LIMITS });
 
 describe("login rate limits", () => {
   it("blocks an email after 5 failed attempts, even with the right password", async () => {

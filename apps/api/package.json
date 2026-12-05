@@ -19,12 +19,16 @@
     "invite:create": "tsx --env-file-if-exists=../../.env src/scripts/create-invite.ts"
   },
   "dependencies": {
+    "@tracepilot/pipeline": "^0.1.0",
+    "@tracepilot/shared": "^0.1.0",
     "argon2": "^0.45.2",
+    "bullmq": "^6.7.12",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.5",
     "helmet": "^8.3.0",
+    "ioredis": "^6.1.1",
     "jose": "^6.2.19",
     "pg": "^8.23.1",
     "pino": "^10.4.0",

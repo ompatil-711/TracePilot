@@ -4,6 +4,7 @@ import { loadEnv } from "./env.js";
 const base = {
   DATABASE_URL: "postgresql://user:pass@localhost:5433/db",
   AUTH_SECRET: "x".repeat(40),
+  REDIS_URL: "redis://localhost:6379",
 };
 
 describe("loadEnv", () => {
@@ -13,6 +14,7 @@ describe("loadEnv", () => {
     expect(env.LOG_LEVEL).toBe("info");
     expect(env.CORS_ORIGINS).toEqual([]);
     expect(env.TRUST_PROXY_HOPS).toBe(0);
+    expect(env.TESTER_INGEST_ENABLED).toBe(true);
   });
 
   it("splits CORS origins", () => {
@@ -24,7 +26,7 @@ describe("loadEnv", () => {
   });
 
   it("rejects a missing database URL", () => {
-    expect(() => loadEnv({ AUTH_SECRET: base.AUTH_SECRET })).toThrow(/DATABASE_URL/);
+    expect(() => loadEnv({ ...base, DATABASE_URL: undefined })).toThrow(/DATABASE_URL/);
   });
 
   it("rejects a CORS entry that is not an http(s) URL", () => {
@@ -34,7 +36,18 @@ describe("loadEnv", () => {
 
 describe("AUTH_SECRET", () => {
   it("is required and must be long", () => {
-    expect(() => loadEnv({ DATABASE_URL: base.DATABASE_URL })).toThrow(/AUTH_SECRET/);
+    expect(() => loadEnv({ ...base, AUTH_SECRET: undefined })).toThrow(/AUTH_SECRET/);
     expect(() => loadEnv({ ...base, AUTH_SECRET: "short" })).toThrow(/at least 32/);
+  });
+});
+
+describe("ingest settings", () => {
+  it("needs a redis URL", () => {
+    expect(() => loadEnv({ ...base, REDIS_URL: undefined })).toThrow(/REDIS_URL/);
+    expect(() => loadEnv({ ...base, REDIS_URL: "http://localhost" })).toThrow(/REDIS_URL/);
+  });
+
+  it("reads the tester ingest switch", () => {
+    expect(loadEnv({ ...base, TESTER_INGEST_ENABLED: "false" }).TESTER_INGEST_ENABLED).toBe(false);
   });
 });

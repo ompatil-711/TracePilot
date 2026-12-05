@@ -4,6 +4,7 @@ import express from "express";
 import helmet from "helmet";
 import type { Logger } from "pino";
 import { pinoHttp } from "pino-http";
+import type { Redis } from "ioredis";
 import type { DataSource } from "typeorm";
 import { authRouter } from "./auth/auth-routes.js";
 import { AuthService } from "./auth/auth-service.js";
@@ -13,17 +14,31 @@ import type { Env } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./http/error-handler.js";
 import { createAuthLimits, DEFAULT_AUTH_LIMITS, type AuthLimitConfig } from "./http/rate-limits.js";
 import { requestIdFor } from "./http/request-id.js";
+import { ingestRouter } from "./ingest/ingest-routes.js";
 import { meRouter } from "./me/me-routes.js";
 import { projectsRouter } from "./projects/project-routes.js";
+import type { EventsQueue } from "./queue/events-queue.js";
 
 export interface AppDeps {
-  env: Pick<Env, "NODE_ENV" | "CORS_ORIGINS" | "TRUST_PROXY_HOPS" | "AUTH_SECRET">;
+  env: Pick<
+    Env,
+    "NODE_ENV" | "CORS_ORIGINS" | "TRUST_PROXY_HOPS" | "AUTH_SECRET" | "TESTER_INGEST_ENABLED"
+  >;
   logger: Logger;
   db: DataSource;
+  redis: Redis;
+  queue: EventsQueue;
   authLimits?: AuthLimitConfig;
 }
 
-export function createApp({ env, logger, db, authLimits = DEFAULT_AUTH_LIMITS }: AppDeps) {
+export function createApp({
+  env,
+  logger,
+  db,
+  redis,
+  queue,
+  authLimits = DEFAULT_AUTH_LIMITS,
+}: AppDeps) {
   const keys = deriveKeys(env.AUTH_SECRET);
   const app = express();
   app.disable("x-powered-by");
@@ -59,6 +74,10 @@ export function createApp({ env, logger, db, authLimits = DEFAULT_AUTH_LIMITS }:
     res.setHeader("Cache-Control", "no-store");
     next();
   });
+  app.use(
+    "/v1/ingest",
+    ingestRouter({ db, redis, queue, testerIngestEnabled: env.TESTER_INGEST_ENABLED }),
+  );
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());
 
@@ -69,11 +88,16 @@ export function createApp({ env, logger, db, authLimits = DEFAULT_AUTH_LIMITS }:
   app.get("/ready", async (req, res) => {
     try {
       await db.query("SELECT 1");
+      await redis.ping();
       res.json({ status: "ready" });
     } catch (error) {
       req.log.error({ err: error }, "Readiness check failed");
       res.status(503).json({
-        error: { code: "NOT_READY", message: "The database is not reachable", requestId: req.id },
+        error: {
+          code: "NOT_READY",
+          message: "The database or queue is not reachable",
+          requestId: req.id,
+        },
       });
     }
   });

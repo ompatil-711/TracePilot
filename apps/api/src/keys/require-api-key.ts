@@ -2,6 +2,7 @@ import type { Request, RequestHandler } from "express";
 import { IsNull, type DataSource } from "typeorm";
 import { sha256Hex } from "../auth/crypto.js";
 import { ApiKey } from "../db/entities/api-key.js";
+import type { ProjectKind } from "../db/entities/project.js";
 import { AppError } from "../http/errors.js";
 import { looksLikeApiKey } from "./api-key-format.js";
 
@@ -11,6 +12,7 @@ const LAST_USED_EVERY_MS = 60_000;
 export interface KeyContext {
   keyId: string;
   projectId: string;
+  projectKind: ProjectKind;
 }
 
 declare module "express-serve-static-core" {
@@ -27,18 +29,18 @@ export function requireApiKey(db: DataSource): RequestHandler {
     const raw = req.headers[API_KEY_HEADER];
     if (!looksLikeApiKey(raw)) throw invalidKey();
 
-    const key = await db.getRepository(ApiKey).findOneBy({
-      keyHash: sha256Hex(raw),
-      revokedAt: IsNull(),
+    const key = await db.getRepository(ApiKey).findOne({
+      where: { keyHash: sha256Hex(raw), revokedAt: IsNull() },
+      relations: { project: true },
     });
-    if (!key) throw invalidKey();
+    if (!key?.project) throw invalidKey();
 
     const now = Date.now();
     if (!key.lastUsedAt || now - key.lastUsedAt.getTime() > LAST_USED_EVERY_MS) {
       await db.getRepository(ApiKey).update({ id: key.id }, { lastUsedAt: new Date(now) });
     }
 
-    req.apiKey = { keyId: key.id, projectId: key.projectId };
+    req.apiKey = { keyId: key.id, projectId: key.projectId, projectKind: key.project.kind };
     next();
   };
 }

@@ -1,16 +1,38 @@
 import { pino } from "pino";
 import request from "supertest";
+import { afterAll } from "vitest";
 import { DataSource, type DataSource as DataSourceType } from "typeorm";
 import { createApp } from "../app.js";
 import { hashPassword, sha256Hex } from "../auth/crypto.js";
 import { Invite } from "../db/entities/invite.js";
 import type { AuthLimitConfig } from "../http/rate-limits.js";
+import { createEventsQueue, type EventsQueue } from "../queue/events-queue.js";
+import { createRedis } from "../queue/redis.js";
+import { testRedisUrl } from "./database.js";
 import { User, type UserRole } from "../db/entities/user.js";
 
 export const silentLogger = pino({ level: "silent" });
 export const TEST_AUTH_SECRET = "t".repeat(48);
 
 const unusedDatabase = new DataSource({ type: "postgres" });
+
+export const TEST_QUEUE_PREFIX = "tracepilot-test";
+let shared: { redis: ReturnType<typeof createRedis>; queue: EventsQueue } | undefined;
+
+export function testQueue() {
+  shared ??= (() => {
+    const redis = createRedis(testRedisUrl());
+    return { redis, queue: createEventsQueue(redis, TEST_QUEUE_PREFIX) };
+  })();
+  return shared;
+}
+
+afterAll(async () => {
+  if (!shared) return;
+  await shared.queue.close();
+  await shared.redis.quit();
+  shared = undefined;
+});
 
 const RELAXED_LIMITS: AuthLimitConfig = {
   signupPerHour: 1000,
@@ -19,18 +41,24 @@ const RELAXED_LIMITS: AuthLimitConfig = {
   refreshPerIp: 1000,
 };
 
-export function testApp(
-  db: DataSourceType = unusedDatabase,
-  corsOrigins: string[] = ["http://localhost:5173"],
-  authLimits: AuthLimitConfig = RELAXED_LIMITS,
-) {
+export interface TestAppOptions {
+  corsOrigins?: string[];
+  authLimits?: AuthLimitConfig;
+  testerIngestEnabled?: boolean;
+}
+
+export function testApp(db: DataSourceType = unusedDatabase, options: TestAppOptions = {}) {
+  const { redis, queue } = testQueue();
   return createApp({
-    authLimits,
+    redis,
+    queue,
+    authLimits: options.authLimits ?? RELAXED_LIMITS,
     env: {
       NODE_ENV: "test",
-      CORS_ORIGINS: corsOrigins,
+      CORS_ORIGINS: options.corsOrigins ?? ["http://localhost:5173"],
       TRUST_PROXY_HOPS: 0,
       AUTH_SECRET: TEST_AUTH_SECRET,
+      TESTER_INGEST_ENABLED: options.testerIngestEnabled ?? true,
     },
     logger: silentLogger,
     db,

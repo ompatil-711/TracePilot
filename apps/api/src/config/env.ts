@@ -21,6 +21,8 @@ const envSchema = z.object({
   CORS_ORIGINS: originList,
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters"),
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  TESTER_INGEST_ENABLED: z.stringbool().default(true),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -27,6 +27,11 @@ export function testDatabaseUrl(): string {
   return url.toString();
 }
 
+export function testRedisUrl(): string {
+  baseDatabaseUrl();
+  return process.env.REDIS_URL ?? "redis://localhost:6379";
+}
+
 export function adminDatabaseUrl(): string {
   return baseDatabaseUrl().toString();
 }
