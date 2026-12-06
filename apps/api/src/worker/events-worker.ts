@@ -11,6 +11,8 @@ export interface WorkerDeps {
   logger: Logger;
   prefix?: string;
   concurrency?: number;
+  lockDuration?: number;
+  stalledInterval?: number;
 }
 
 export function startEventsWorker({
@@ -19,6 +21,8 @@ export function startEventsWorker({
   logger,
   prefix = "tracepilot",
   concurrency = 5,
+  lockDuration = 30_000,
+  stalledInterval = 30_000,
 }: WorkerDeps): Worker<IngestJob, void, "event"> {
   const worker = new Worker<IngestJob, void, "event">(
     EVENTS_QUEUE,
@@ -34,7 +38,7 @@ export function startEventsWorker({
         throw error;
       }
     },
-    { connection, prefix, concurrency, maxStalledCount: 2 },
+    { connection, prefix, concurrency, lockDuration, stalledInterval, maxStalledCount: 2 },
   );
 
   worker.on("failed", (job, error) => {

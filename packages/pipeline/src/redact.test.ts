@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { passesLuhn, REDACTED, redactEvent, redactString, redactValue } from "./redact.js";
 import { makeEvent } from "./test-events.js";
@@ -58,6 +59,22 @@ describe("redactString keeps", () => {
     ["HTTP status", "Request failed with status code 502"],
   ])("%s", (_name, input) => {
     expect(redactString(input)).toBe(input);
+  });
+});
+
+describe("redactString and ids", () => {
+  it("never touches UUIDs, even when their digits pass Luhn", () => {
+    expect(redactString("payment 1234567a-0123-4567-8901-234567890128 failed")).toBe(
+      "payment 1234567a-0123-4567-8901-234567890128 failed",
+    );
+    for (let i = 0; i < 2000; i++) {
+      const id = randomUUID();
+      expect(redactString(`order ${id}`)).toBe(`order ${id}`);
+    }
+  });
+
+  it("still catches card numbers with dashes", () => {
+    expect(redactString("card 4111-1111-1111-1111 declined")).toBe("card [REDACTED] declined");
   });
 });
 

@@ -23,7 +23,7 @@ const PATTERNS: RegExp[] = [
   /((?:password|passwd|pwd|secret|token|api[_-]?key)\s*[=:]\s*)[^\s&,;"']+/gi,
 ];
 
-const CARD_LIKE = /(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/g;
+const CARD_LIKE = /(?<![\w-])(?:\d[ -]?){12,18}\d(?![\w-])/g;
 
 export function passesLuhn(digits: string): boolean {
   let sum = 0;
