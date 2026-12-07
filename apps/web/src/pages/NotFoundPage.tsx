@@ -2,12 +2,12 @@ import { Link } from "react-router";
 
 export function NotFoundPage() {
   return (
-    <section>
-      <h1 className="text-3xl font-bold tracking-tight">Page not found</h1>
-      <p className="mt-2 text-slate-600 dark:text-slate-300">
-        This page does not exist.{" "}
-        <Link to="/" className="text-brand-600 underline dark:text-brand-500">
-          Go home
+    <section className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
+      <h1 className="text-[clamp(36px,4.4vw,56px)] leading-[1.05]">Page not found</h1>
+      <p className="mt-4 text-ink-soft">
+        Nothing lives at this address.{" "}
+        <Link to="/" className="link text-ink">
+          Go to the overview
         </Link>
       </p>
     </section>
