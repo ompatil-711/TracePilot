@@ -199,7 +199,7 @@ Invoke-RestMethod -Method Post "$api/v1/demo/scenarios/send-50/trigger" -WebSess
 
 ### Step 9. See the grouped issue in the database
 
-Neon console → **SQL Editor** → database `neondb`:
+Neon console → **SQL Editor** → your database (`neondb` by default, or the name you chose):
 
 ```sql
 select type, event_count, status
@@ -222,12 +222,12 @@ order by event_count desc;
 In a **new** PowerShell window, at the repo root:
 
 ```powershell
-$env:DATABASE_URL = Read-Host "Neon connection string"
-npm run owner:create -w apps/api
+$env:DATABASE_URL = [System.Net.NetworkCredential]::new("", (Read-Host "Neon connection string" -AsSecureString)).Password
+npm run owner:create -w apps/api -- --email you@example.com
 Remove-Item Env:DATABASE_URL
 ```
 
-**Why `Read-Host`:** typing the value at a prompt keeps it out of the PowerShell history file. Pasting it into the command itself would save it there.
+**Why `Read-Host -AsSecureString`:** typing the value at a prompt keeps it out of the PowerShell history file (pasting it into the command itself would save it there), and `-AsSecureString` shows `*` instead of the text, so the database password never appears on screen or in the terminal scrollback. Plain `Read-Host` echoes what you paste. The `NetworkCredential` part turns the hidden value back into a normal string for the variable.
 
 **Why this talks to Neon and not the local DB:** a variable set in the shell wins over the same name in `.env` (that's how Node's `--env-file` works). `Remove-Item` clears it afterwards, so later commands use the local DB again.
 
@@ -241,7 +241,7 @@ Remove-Item Env:DATABASE_URL
 
 1. Log in on production and create an owner project (e.g. `tracepilot-self`) and a key for it:
    ```powershell
-   $login = Invoke-RestMethod -Method Post "$api/v1/auth/login" -ContentType "application/json" -Body (@{ email = "<your email>"; password = (Read-Host "Password") } | ConvertTo-Json)
+   $login = Invoke-RestMethod -Method Post "$api/v1/auth/login" -ContentType "application/json" -Body (@{ email = "<your email>"; password = [System.Net.NetworkCredential]::new("", (Read-Host "Password" -AsSecureString)).Password } | ConvertTo-Json)
    $auth = @{ Authorization = "Bearer $($login.accessToken)" }
    $project = Invoke-RestMethod -Method Post "$api/v1/projects" -Headers $auth -ContentType "application/json" -Body (@{ name = "TracePilot self" } | ConvertTo-Json)
    $key = Invoke-RestMethod -Method Post "$api/v1/projects/$($project.project.id)/keys" -Headers $auth -ContentType "application/json" -Body (@{ name = "self-report" } | ConvertTo-Json)

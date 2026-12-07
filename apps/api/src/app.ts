@@ -3,7 +3,6 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import type { Logger } from "pino";
-import { pinoHttp } from "pino-http";
 import type { Redis } from "ioredis";
 import type { DataSource } from "typeorm";
 import { authRouter } from "./auth/auth-routes.js";
@@ -18,7 +17,7 @@ import {
   type UnexpectedErrorHook,
 } from "./http/error-handler.js";
 import { createAuthLimits, DEFAULT_AUTH_LIMITS, type AuthLimitConfig } from "./http/rate-limits.js";
-import { requestIdFor } from "./http/request-id.js";
+import { requestLogger } from "./http/request-logger.js";
 import { ingestRouter } from "./ingest/ingest-routes.js";
 import { meRouter } from "./me/me-routes.js";
 import { projectsRouter } from "./projects/project-routes.js";
@@ -57,24 +56,7 @@ export function createApp({
   app.disable("x-powered-by");
   app.set("trust proxy", env.TRUST_PROXY_HOPS);
 
-  app.use(
-    pinoHttp({
-      logger,
-      genReqId: requestIdFor,
-      serializers: {
-        req: (req: { id: unknown; method: unknown; url: unknown }) => ({
-          id: req.id,
-          method: req.method,
-          url: req.url,
-        }),
-      },
-      customLogLevel: (_req, res, error) => {
-        if (error || res.statusCode >= 500) return "error";
-        if (res.statusCode >= 400) return "warn";
-        return "info";
-      },
-    }),
-  );
+  app.use(requestLogger(logger));
   app.use(helmet());
   app.use(
     cors({
