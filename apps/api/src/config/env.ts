@@ -25,12 +25,35 @@ const envSchema = z.object({
   TESTER_INGEST_ENABLED: z.stringbool().default(true),
   RUN_WORKER: z.stringbool().default(false),
   DEMO_ENABLED: z.stringbool().default(true),
+  SELF_REPORT_KEY: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z
+      .string()
+      .regex(/^tp_live_[A-Za-z0-9_-]{43}$/, "SELF_REPORT_KEY must be a TracePilot API key")
+      .optional(),
+  ),
+  RENDER_GIT_COMMIT: z.string().max(100).optional(),
+});
+
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+
+const productionSafeEnv = envSchema.superRefine((env, ctx) => {
+  if (env.NODE_ENV !== "production") return;
+  const url = new URL(env.DATABASE_URL);
+  const sslMode = url.searchParams.get("sslmode");
+  if (!LOCAL_HOSTS.has(url.hostname) && sslMode !== "require" && sslMode !== "verify-full") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["DATABASE_URL"],
+      message: "A remote database in production needs sslmode=require or sslmode=verify-full",
+    });
+  }
 });
 
 export type Env = z.infer<typeof envSchema>;
 
 export function loadEnv(source: NodeJS.ProcessEnv): Env {
-  const result = envSchema.safeParse(source);
+  const result = productionSafeEnv.safeParse(source);
   if (!result.success) {
     throw new Error(`Invalid configuration:\n${z.prettifyError(result.error)}`);
   }

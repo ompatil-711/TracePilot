@@ -12,7 +12,11 @@ import { deriveKeys } from "./auth/crypto.js";
 import { requireAuth } from "./auth/require-auth.js";
 import type { Env } from "./config/env.js";
 import { demoRouter, type DemoLimits, type DemoRuntime } from "./demo/demo-routes.js";
-import { errorHandler, notFoundHandler } from "./http/error-handler.js";
+import {
+  createErrorHandler,
+  notFoundHandler,
+  type UnexpectedErrorHook,
+} from "./http/error-handler.js";
 import { createAuthLimits, DEFAULT_AUTH_LIMITS, type AuthLimitConfig } from "./http/rate-limits.js";
 import { requestIdFor } from "./http/request-id.js";
 import { ingestRouter } from "./ingest/ingest-routes.js";
@@ -35,6 +39,7 @@ export interface AppDeps {
     runtime: () => DemoRuntime | undefined;
     limits?: DemoLimits;
   };
+  onUnexpectedError?: UnexpectedErrorHook;
 }
 
 export function createApp({
@@ -45,6 +50,7 @@ export function createApp({
   queue,
   authLimits = DEFAULT_AUTH_LIMITS,
   demo = { enabled: false, runtime: () => undefined },
+  onUnexpectedError,
 }: AppDeps) {
   const keys = deriveKeys(env.AUTH_SECRET);
   const app = express();
@@ -132,7 +138,7 @@ export function createApp({
   );
 
   app.use(notFoundHandler);
-  app.use(errorHandler);
+  app.use(createErrorHandler(onUnexpectedError));
 
   return app;
 }

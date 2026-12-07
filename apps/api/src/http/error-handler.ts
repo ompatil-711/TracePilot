@@ -1,4 +1,4 @@
-import type { ErrorRequestHandler, RequestHandler } from "express";
+import type { ErrorRequestHandler, Request, RequestHandler } from "express";
 import { AppError } from "./errors.js";
 
 interface HttpErrorLike {
@@ -25,28 +25,41 @@ export const notFoundHandler: RequestHandler = (_req, _res, next) => {
   next(new AppError(404, "NOT_FOUND", "Route not found"));
 };
 
-export const errorHandler: ErrorRequestHandler = (error: unknown, req, res, next) => {
-  if (res.headersSent) {
-    next(error);
-    return;
-  }
+export type UnexpectedErrorHook = (error: unknown, req: Request) => void;
 
-  const known = error instanceof AppError ? error : fromBodyParser(error);
-  if (known) {
-    if (known.status >= 500) req.log.error({ err: error }, "Request failed");
-    res.status(known.status).json({
-      error: {
-        code: known.code,
-        message: known.message,
-        ...(known.details === undefined ? {} : { details: known.details }),
-        requestId: req.id,
-      },
+export function createErrorHandler(onUnexpected?: UnexpectedErrorHook): ErrorRequestHandler {
+  return (error: unknown, req, res, next) => {
+    if (res.headersSent) {
+      next(error);
+      return;
+    }
+
+    const known = error instanceof AppError ? error : fromBodyParser(error);
+    if (known) {
+      if (known.status >= 500) req.log.error({ err: error }, "Request failed");
+      res.status(known.status).json({
+        error: {
+          code: known.code,
+          message: known.message,
+          ...(known.details === undefined ? {} : { details: known.details }),
+          requestId: req.id,
+        },
+      });
+      return;
+    }
+
+    req.log.error({ err: error }, "Unexpected error");
+    if (onUnexpected && !req.originalUrl.startsWith("/v1/ingest")) {
+      try {
+        onUnexpected(error, req);
+      } catch (hookError) {
+        req.log.warn({ err: hookError }, "Error report hook failed");
+      }
+    }
+    res.status(500).json({
+      error: { code: "INTERNAL", message: "Something went wrong", requestId: req.id },
     });
-    return;
-  }
+  };
+}
 
-  req.log.error({ err: error }, "Unexpected error");
-  res.status(500).json({
-    error: { code: "INTERNAL", message: "Something went wrong", requestId: req.id },
-  });
-};
+export const errorHandler = createErrorHandler();

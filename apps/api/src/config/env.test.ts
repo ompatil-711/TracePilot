@@ -51,3 +51,29 @@ describe("ingest settings", () => {
     expect(loadEnv({ ...base, TESTER_INGEST_ENABLED: "false" }).TESTER_INGEST_ENABLED).toBe(false);
   });
 });
+
+describe("production database safety", () => {
+  const prod = { ...base, NODE_ENV: "production" };
+
+  it("requires SSL for a remote database in production", () => {
+    expect(() =>
+      loadEnv({ ...prod, DATABASE_URL: "postgresql://u:p@db.neon.example/tracepilot" }),
+    ).toThrow(/sslmode=require/);
+    expect(
+      loadEnv({
+        ...prod,
+        DATABASE_URL: "postgresql://u:p@db.neon.example/tracepilot?sslmode=require",
+      }).NODE_ENV,
+    ).toBe("production");
+  });
+
+  it("allows a local database without SSL", () => {
+    expect(loadEnv(prod).NODE_ENV).toBe("production");
+  });
+
+  it("checks the shape of SELF_REPORT_KEY", () => {
+    expect(() => loadEnv({ ...base, SELF_REPORT_KEY: "nope" })).toThrow(/SELF_REPORT_KEY/);
+    expect(loadEnv(base).SELF_REPORT_KEY).toBeUndefined();
+    expect(loadEnv({ ...base, SELF_REPORT_KEY: "" }).SELF_REPORT_KEY).toBeUndefined();
+  });
+});

@@ -6,6 +6,7 @@ import { createDataSource } from "./db/data-source.js";
 import { createLogger } from "./logger.js";
 import { createEventsQueue } from "./queue/events-queue.js";
 import { createRedis } from "./queue/redis.js";
+import { createSelfReporter } from "./self-report.js";
 import { startEventsWorker } from "./worker/events-worker.js";
 import { startMaintenance } from "./worker/maintenance.js";
 
@@ -42,15 +43,27 @@ const maintenance = workerConnection
   : null;
 if (worker) logger.info("Events worker running inside the API (RUN_WORKER=true)");
 
+const loopbackUrl = `http://127.0.0.1:${env.PORT}`;
+
 let demoRuntime: DemoRuntime | undefined;
 if (env.DEMO_ENABLED) {
   try {
-    demoRuntime = await prepareDemo(dataSource, `http://127.0.0.1:${env.PORT}`);
+    demoRuntime = await prepareDemo(dataSource, loopbackUrl);
     logger.info("Demo project ready");
   } catch (error) {
     logger.error(`Demo could not be prepared: ${describeError(error)}`);
   }
 }
+
+const selfReport = env.SELF_REPORT_KEY
+  ? createSelfReporter({
+      apiKey: env.SELF_REPORT_KEY,
+      endpoint: loopbackUrl,
+      environment: env.NODE_ENV,
+      release: env.RENDER_GIT_COMMIT,
+    })
+  : undefined;
+if (selfReport) logger.info("TracePilot reports its own errors (SELF_REPORT_KEY set)");
 
 const server = createApp({
   env,
@@ -59,6 +72,7 @@ const server = createApp({
   redis,
   queue,
   demo: { enabled: env.DEMO_ENABLED, runtime: () => demoRuntime },
+  onUnexpectedError: selfReport?.hook,
 }).listen(env.PORT, (error) => {
   if (error) {
     logger.fatal(`Could not start the API: ${error.message}`);
