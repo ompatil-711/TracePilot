@@ -2,7 +2,7 @@ import { pino } from "pino";
 import request from "supertest";
 import { afterAll } from "vitest";
 import { DataSource, type DataSource as DataSourceType } from "typeorm";
-import { createApp } from "../app.js";
+import { createApp, type AppDeps } from "../app.js";
 import { hashPassword, sha256Hex } from "../auth/crypto.js";
 import { Invite } from "../db/entities/invite.js";
 import type { AuthLimitConfig } from "../http/rate-limits.js";
@@ -45,6 +45,7 @@ export interface TestAppOptions {
   corsOrigins?: string[];
   authLimits?: AuthLimitConfig;
   testerIngestEnabled?: boolean;
+  demo?: AppDeps["demo"];
 }
 
 export function testApp(db: DataSourceType = unusedDatabase, options: TestAppOptions = {}) {
@@ -62,6 +63,7 @@ export function testApp(db: DataSourceType = unusedDatabase, options: TestAppOpt
     },
     logger: silentLogger,
     db,
+    demo: options.demo,
   });
 }
 

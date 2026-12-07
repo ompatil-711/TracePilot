@@ -9,6 +9,7 @@
   "workspaces": [
     "packages/shared",
     "packages/pipeline",
+    "packages/sdk-node",
     "apps/api"
   ],
   "scripts": {

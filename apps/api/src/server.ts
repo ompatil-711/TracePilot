@@ -1,10 +1,13 @@
 import { createApp } from "./app.js";
+import type { DemoRuntime } from "./demo/demo-routes.js";
+import { prepareDemo } from "./demo/demo-setup.js";
 import { loadEnv } from "./config/env.js";
 import { createDataSource } from "./db/data-source.js";
 import { createLogger } from "./logger.js";
 import { createEventsQueue } from "./queue/events-queue.js";
 import { createRedis } from "./queue/redis.js";
 import { startEventsWorker } from "./worker/events-worker.js";
+import { startMaintenance } from "./worker/maintenance.js";
 
 const env = loadEnv(process.env);
 const logger = createLogger(env);
@@ -34,23 +37,45 @@ const workerConnection = env.RUN_WORKER ? createRedis(env.REDIS_URL, { forWorker
 const worker = workerConnection
   ? startEventsWorker({ db: dataSource, connection: workerConnection, logger })
   : null;
+const maintenance = workerConnection
+  ? await startMaintenance({ db: dataSource, connection: workerConnection, logger })
+  : null;
 if (worker) logger.info("Events worker running inside the API (RUN_WORKER=true)");
 
-const server = createApp({ env, logger, db: dataSource, redis, queue }).listen(
-  env.PORT,
-  (error) => {
-    if (error) {
-      logger.fatal(`Could not start the API: ${error.message}`);
-      process.exit(1);
-    }
-    logger.info(`API listening on http://localhost:${env.PORT}`);
-  },
-);
+let demoRuntime: DemoRuntime | undefined;
+if (env.DEMO_ENABLED) {
+  try {
+    demoRuntime = await prepareDemo(dataSource, `http://127.0.0.1:${env.PORT}`);
+    logger.info("Demo project ready");
+  } catch (error) {
+    logger.error(`Demo could not be prepared: ${describeError(error)}`);
+  }
+}
+
+const server = createApp({
+  env,
+  logger,
+  db: dataSource,
+  redis,
+  queue,
+  demo: { enabled: env.DEMO_ENABLED, runtime: () => demoRuntime },
+}).listen(env.PORT, (error) => {
+  if (error) {
+    logger.fatal(`Could not start the API: ${error.message}`);
+    process.exit(1);
+  }
+  logger.info(`API listening on http://localhost:${env.PORT}`);
+});
 
 function shutdown(signal: string) {
   logger.info(`Received ${signal}, shutting down`);
   server.close(() => {
-    void Promise.allSettled([worker?.close(), queue.close()])
+    void Promise.allSettled([
+      demoRuntime?.client.close(2000),
+      worker?.close(),
+      maintenance?.close(),
+      queue.close(),
+    ])
       .then(() => dataSource.destroy())
       .then(() => Promise.allSettled([redis.quit(), workerConnection?.quit()]))
       .finally(() => process.exit(0));

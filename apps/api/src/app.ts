@@ -11,6 +11,7 @@ import { AuthService } from "./auth/auth-service.js";
 import { deriveKeys } from "./auth/crypto.js";
 import { requireAuth } from "./auth/require-auth.js";
 import type { Env } from "./config/env.js";
+import { demoRouter, type DemoLimits, type DemoRuntime } from "./demo/demo-routes.js";
 import { errorHandler, notFoundHandler } from "./http/error-handler.js";
 import { createAuthLimits, DEFAULT_AUTH_LIMITS, type AuthLimitConfig } from "./http/rate-limits.js";
 import { requestIdFor } from "./http/request-id.js";
@@ -29,6 +30,11 @@ export interface AppDeps {
   redis: Redis;
   queue: EventsQueue;
   authLimits?: AuthLimitConfig;
+  demo?: {
+    enabled: boolean;
+    runtime: () => DemoRuntime | undefined;
+    limits?: DemoLimits;
+  };
 }
 
 export function createApp({
@@ -38,6 +44,7 @@ export function createApp({
   redis,
   queue,
   authLimits = DEFAULT_AUTH_LIMITS,
+  demo = { enabled: false, runtime: () => undefined },
 }: AppDeps) {
   const keys = deriveKeys(env.AUTH_SECRET);
   const app = express();
@@ -113,6 +120,16 @@ export function createApp({
   const authenticated = requireAuth(db, keys.jwtKey);
   app.use("/v1/me", meRouter(db, authenticated));
   app.use("/v1/projects", projectsRouter(db, authenticated));
+  app.use(
+    "/v1/demo",
+    demoRouter({
+      db,
+      redis,
+      ipKey: keys.ipKey,
+      secureCookies: env.NODE_ENV === "production",
+      ...demo,
+    }),
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);

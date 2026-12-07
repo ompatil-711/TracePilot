@@ -24,6 +24,7 @@ const envSchema = z.object({
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   TESTER_INGEST_ENABLED: z.stringbool().default(true),
   RUN_WORKER: z.stringbool().default(false),
+  DEMO_ENABLED: z.stringbool().default(true),
 });
 
 export type Env = z.infer<typeof envSchema>;

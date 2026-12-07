@@ -40,7 +40,11 @@ function emailOf(req: Request): string {
   return `ip:${ipOf(req)}`;
 }
 
-function limiter(windowMs: number, limit: number, extra: Partial<Options> = {}): RequestHandler {
+export function createLimiter(
+  windowMs: number,
+  limit: number,
+  extra: Partial<Options> = {},
+): RequestHandler {
   return rateLimit({
     windowMs,
     limit,
@@ -56,14 +60,14 @@ function limiter(windowMs: number, limit: number, extra: Partial<Options> = {}):
 
 export function createAuthLimits(config: AuthLimitConfig = DEFAULT_AUTH_LIMITS): AuthLimits {
   return {
-    signup: limiter(ONE_HOUR, config.signupPerHour),
+    signup: createLimiter(ONE_HOUR, config.signupPerHour),
     login: [
-      limiter(FIFTEEN_MINUTES, config.loginFailuresPerIp, { skipSuccessfulRequests: true }),
-      limiter(FIFTEEN_MINUTES, config.loginFailuresPerEmail, {
+      createLimiter(FIFTEEN_MINUTES, config.loginFailuresPerIp, { skipSuccessfulRequests: true }),
+      createLimiter(FIFTEEN_MINUTES, config.loginFailuresPerEmail, {
         skipSuccessfulRequests: true,
         keyGenerator: emailOf,
       }),
     ],
-    refresh: limiter(FIFTEEN_MINUTES, config.refreshPerIp),
+    refresh: createLimiter(FIFTEEN_MINUTES, config.refreshPerIp),
   };
 }

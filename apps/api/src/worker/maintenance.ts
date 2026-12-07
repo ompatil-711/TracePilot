@@ -1,0 +1,64 @@
+import { Queue, Worker } from "bullmq";
+import type { Redis } from "ioredis";
+import type { Logger } from "pino";
+import type { DataSource } from "typeorm";
+import { findDemoProject } from "../demo/demo-project.js";
+import { resetDemo } from "../demo/demo-reset.js";
+
+export const MAINTENANCE_QUEUE = "maintenance";
+export const DEMO_RESET_JOB = "demo-reset";
+export const DEMO_RESET_PATTERN = "0 3 * * *";
+
+export interface MaintenanceDeps {
+  db: DataSource;
+  connection: Redis;
+  logger: Logger;
+  prefix?: string;
+}
+
+export interface Maintenance {
+  queue: Queue;
+  worker: Worker;
+  close: () => Promise<void>;
+}
+
+export async function runMaintenanceJob(db: DataSource, logger: Logger, name: string) {
+  if (name !== DEMO_RESET_JOB) return;
+  const project = await findDemoProject(db);
+  if (!project) return;
+  const result = await resetDemo(db, project.id);
+  logger.info(result, "Demo project reset");
+}
+
+export async function startMaintenance({
+  db,
+  connection,
+  logger,
+  prefix = "tracepilot",
+}: MaintenanceDeps): Promise<Maintenance> {
+  const queue = new Queue(MAINTENANCE_QUEUE, { connection, prefix });
+  await queue.upsertJobScheduler(
+    DEMO_RESET_JOB,
+    { pattern: DEMO_RESET_PATTERN, tz: "UTC" },
+    { name: DEMO_RESET_JOB, opts: { removeOnComplete: 10, removeOnFail: 20 } },
+  );
+  const worker = new Worker(
+    MAINTENANCE_QUEUE,
+    async (job) => runMaintenanceJob(db, logger, job.name),
+    { connection, prefix, concurrency: 1 },
+  );
+  worker.on("failed", (job, error) => {
+    logger.warn({ job: job?.name, reason: error.message }, "Maintenance job failed");
+  });
+  worker.on("error", (error) => {
+    logger.error({ err: error }, "Maintenance worker error");
+  });
+  return {
+    queue,
+    worker,
+    close: async () => {
+      await worker.close();
+      await queue.close();
+    },
+  };
+}

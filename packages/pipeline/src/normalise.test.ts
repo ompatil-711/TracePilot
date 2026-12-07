@@ -19,6 +19,9 @@ describe("normaliseMessage", () => {
       "Cannot read properties of undefined (reading 'id')",
       "Cannot read properties of undefined (reading 'id')",
     ],
+    ["prefixed id", "No answer for cart cart_123456", "No answer for cart cart_<num>"],
+    ["dashed id", "Order ord-98765 stuck", "Order ord-<num> stuck"],
+    ["keeps short suffixes", "Feature v2_123 off", "Feature v2_123 off"],
     ["keeps short numbers", "Retry 3 of 5", "Retry 3 of 5"],
     ["collapses spaces", "  too   many\n spaces ", "too many spaces"],
   ])("%s", (_name, input, expected) => {

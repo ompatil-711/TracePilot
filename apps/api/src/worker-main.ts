@@ -3,6 +3,7 @@ import { createDataSource } from "./db/data-source.js";
 import { createLogger } from "./logger.js";
 import { createRedis } from "./queue/redis.js";
 import { startEventsWorker } from "./worker/events-worker.js";
+import { startMaintenance } from "./worker/maintenance.js";
 
 const env = loadEnv(process.env);
 const logger = createLogger(env);
@@ -18,12 +19,12 @@ try {
 }
 
 const worker = startEventsWorker({ db, connection, logger });
-logger.info("Events worker started");
+const maintenance = await startMaintenance({ db, connection, logger });
+logger.info("Events and maintenance workers started");
 
 function shutdown(signal: string) {
   logger.info(`Received ${signal}, finishing current jobs`);
-  void worker
-    .close()
+  void Promise.allSettled([worker.close(), maintenance.close()])
     .then(() => db.destroy())
     .then(() => connection.quit())
     .finally(() => process.exit(0));

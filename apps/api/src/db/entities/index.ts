@@ -1,5 +1,6 @@
 import { ApiKey } from "./api-key.js";
 import { AuditLog } from "./audit-log.js";
+import { DemoSession } from "./demo-session.js";
 import { ErrorEvent } from "./event.js";
 import { Invite } from "./invite.js";
 import { Issue } from "./issue.js";
@@ -12,6 +13,7 @@ import { User } from "./user.js";
 export {
   ApiKey,
   AuditLog,
+  DemoSession,
   ErrorEvent,
   Invite,
   Issue,
@@ -33,4 +35,5 @@ export const entities = [
   UsageCounter,
   Issue,
   ErrorEvent,
+  DemoSession,
 ];

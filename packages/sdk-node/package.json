@@ -1,0 +1,26 @@
+{
+  "name": "tracepilot-node",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Send Node.js errors to TracePilot",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tracepilot/pipeline": "0.1.0",
+    "@tracepilot/shared": "0.1.0"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}
