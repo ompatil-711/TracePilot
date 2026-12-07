@@ -1,6 +1,7 @@
 import js from "@eslint/js";
 import { defineConfig, globalIgnores } from "eslint/config";
 import prettier from "eslint-config-prettier/flat";
+import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
@@ -19,6 +20,10 @@ export default defineConfig(
     rules: {
       "@typescript-eslint/no-explicit-any": "error",
     },
+  },
+  {
+    files: ["apps/web/**/*.{ts,tsx}"],
+    extends: [reactHooks.configs.flat.recommended],
   },
   // Keep last: turns off style rules so ESLint and Prettier do not disagree.
   prettier,

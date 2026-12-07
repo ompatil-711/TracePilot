@@ -288,6 +288,38 @@ Change in Render → `tracepilot-api` → **Environment**. Saving redeploys (abo
 
 ---
 
+## Part 8: the web app on Vercel
+
+**What:** the React app in `apps/web` is a set of static files (HTML, JS, CSS). Vercel serves them from its CDN for free and rebuilds on every push.
+
+**Why Vercel and not Render for the web app:** static files need no server, so Vercel's CDN serves them fast from near the visitor and never sleeps. Only the API sleeps on Render.
+
+**Why the API calls go through Vercel (rewrites):** `apps/web/vercel.json` forwards `/v1/*`, `/health` and `/ready` to the Render API. To the browser everything is on **one origin** (the Vercel URL), so:
+
+- cookies (`tp_demo` with `Path=/v1`, the refresh cookie with `Path=/v1/auth`) are first-party and `SameSite=Strict` works;
+- no CORS is needed, so `CORS_ORIGINS` on Render can stay empty;
+- the browser never learns the Render URL, and there is no API URL to configure in the web app.
+
+### Step 1. Import the project
+
+1. Vercel → **Add New → Project** → import `ompatil-711/TracePilot`. (Grant access to this repo only if asked.)
+2. **Root Directory:** `apps/web`. **Why:** the repo holds several apps; this tells Vercel which one to build. Vercel sees the npm workspaces and installs from the repo root.
+3. **Framework Preset:** Vite (read from `vercel.json`). Build command and output (`dist`) stay default.
+4. **Environment variables:** none. **Why:** every `VITE_` variable ends up in the browser, and the app needs none.
+5. **Deploy.** No card is needed on Hobby. If Vercel asks for one, stop.
+
+### Step 2. Check it
+
+- Open the Vercel URL → the home page shows.
+- Open `<vercel-url>/ready` → `{"status":"ready"}` (this went through the rewrite to Render; the first call after a sleep can take a minute).
+- Open `<vercel-url>/demo` directly → the demo page, not a 404. **Why:** the last rewrite sends every unknown path to `index.html`, so React Router can handle it.
+
+### Step 3. Security headers
+
+`vercel.json` also sends a Content-Security-Policy (`script-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'`), `nosniff`, `no-referrer` and a Permissions-Policy. Check them with the browser dev tools → Network → the document → Response headers.
+
+---
+
 ## Where the code for all this is
 
 | File                                                      | Role                                                                          |
