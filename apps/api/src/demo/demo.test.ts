@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import request from "supertest";
@@ -6,6 +7,7 @@ import type { DataSource } from "typeorm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ErrorEvent } from "../db/entities/event.js";
 import { Issue } from "../db/entities/issue.js";
+import { Project } from "../db/entities/project.js";
 import { utcDay } from "../ingest/counters.js";
 import { createTestDataSource, resetDatabase } from "../test/database.js";
 import {
@@ -239,6 +241,56 @@ describe("demo scenarios", () => {
   });
 });
 
+describe("demo issues", () => {
+  it("needs a demo session", async () => {
+    expect((await request(server).get("/v1/demo/issues")).status).toBe(401);
+    expect((await request(server).get(`/v1/demo/issues/${randomUUID()}`)).status).toBe(401);
+  });
+
+  it("lists the demo project's grouped issues and shows one in detail", async () => {
+    const { agent } = await startSession();
+    await agent.post("/v1/demo/scenarios/send-50/trigger");
+    await agent.post("/v1/demo/scenarios/fake-password/trigger");
+    await processQueued();
+
+    const list = await agent.get("/v1/demo/issues");
+    expect(list.status).toBe(200);
+    const issues = (list.body as { issues: { id: string; type: string; eventCount: number }[] })
+      .issues;
+    expect(issues.map((issue) => issue.type).sort()).toEqual(["LoginError", "TypeError"]);
+
+    const login = issues.find((issue) => issue.type === "LoginError");
+    const detail = await agent.get(`/v1/demo/issues/${login?.id}`);
+    expect(detail.status).toBe(200);
+    const body = detail.body as { latestEvent: { message: string } | null };
+    expect(body.latestEvent?.message).toContain("[REDACTED]");
+    expect(JSON.stringify(detail.body)).not.toMatch(/hunter|password=\w/i);
+  });
+
+  it("never shows issues from other projects", async () => {
+    const owner = await createUser(db, { email: "owner@example.com", password: OWNER_PASSWORD });
+    const other = await db
+      .getRepository(Project)
+      .save({ name: "Private", slug: "private", kind: "owner", createdById: owner.id });
+    const foreign = await db.getRepository(Issue).save({
+      projectId: other.id,
+      fingerprint: "f".repeat(64),
+      title: "private issue",
+      type: "Error",
+      culprit: null,
+      level: "error",
+      firstSeen: new Date(),
+      lastSeen: new Date(),
+      eventCount: 1,
+    });
+
+    const { agent } = await startSession();
+    const list = await agent.get("/v1/demo/issues");
+    expect((list.body as { issues: unknown[] }).issues).toEqual([]);
+    expect((await agent.get(`/v1/demo/issues/${foreign.id}`)).status).toBe(404);
+  });
+});
+
 describe("demo access control", () => {
   it("a demo session cannot use signed-in routes or ingest", async () => {
     const { agent } = await startSession();
@@ -248,6 +300,7 @@ describe("demo access control", () => {
     expect((await agent.patch(`/v1/projects/${projectId}`).send({ name: "x" })).status).toBe(401);
     expect((await agent.delete(`/v1/projects/${projectId}`)).status).toBe(401);
     expect((await agent.get(`/v1/projects/${projectId}/keys`)).status).toBe(401);
+    expect((await agent.get(`/v1/projects/${projectId}/issues`)).status).toBe(401);
     expect((await agent.post("/v1/ingest").send({ events: [] })).status).toBe(401);
   });
 
@@ -276,6 +329,9 @@ describe("demo access control", () => {
         (await request(server).post(`/v1/projects/${projectId}/keys`).set(auth).send({ name: "x" }))
           .status,
       ).toBe(404);
+      expect((await request(server).get(`/v1/projects/${projectId}/issues`).set(auth)).status).toBe(
+        404,
+      );
     }
   });
 });

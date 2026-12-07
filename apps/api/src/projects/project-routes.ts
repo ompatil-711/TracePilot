@@ -9,6 +9,7 @@ import { Project } from "../db/entities/project.js";
 import { User } from "../db/entities/user.js";
 import { conflict } from "../http/errors.js";
 import { validate } from "../http/validate.js";
+import { issuesRouter } from "../issues/issue-routes.js";
 import { keysRouter } from "../keys/key-routes.js";
 import { projectAccessOf, requireProjectRole } from "./access.js";
 
@@ -137,6 +138,7 @@ export function projectsRouter(db: DataSource, requireAuth: RequestHandler): Rou
   });
 
   router.use("/:id/keys", keysRouter(db));
+  router.use("/:id/issues", issuesRouter(db));
 
   return router;
 }

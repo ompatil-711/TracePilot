@@ -9,6 +9,12 @@ import { AppError, notFound } from "../http/errors.js";
 import { createLimiter } from "../http/rate-limits.js";
 import { validate } from "../http/validate.js";
 import { utcDay } from "../ingest/counters.js";
+import {
+  getIssueDetail,
+  issueListQuery,
+  issueParams,
+  listIssues,
+} from "../issues/issue-queries.js";
 import { INGEST_LIMITS } from "../ingest/limits.js";
 import { findScenario, publicScenario, SCENARIOS } from "./scenarios.js";
 import { DEMO_COOKIE, demoOf, requireDemoSession } from "./demo-session.js";
@@ -128,6 +134,16 @@ export function demoRouter({
 
   router.get("/scenarios", requireDemo, (_req, res) => {
     res.json({ scenarios: SCENARIOS.map(publicScenario) });
+  });
+
+  router.get("/issues", requireDemo, async (req, res) => {
+    const query = validate(issueListQuery, req.query);
+    res.json({ issues: await listIssues(db, demoOf(req).projectId, query) });
+  });
+
+  router.get("/issues/:issueId", requireDemo, async (req, res) => {
+    const { issueId } = validate(issueParams, req.params);
+    res.json(await getIssueDetail(db, demoOf(req).projectId, issueId));
   });
 
   router.post("/scenarios/:id/trigger", requireDemo, async (req, res) => {
