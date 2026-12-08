@@ -3,7 +3,7 @@ import { ServerStatus } from "../wake/ServerStatus";
 export function DemoPage() {
   return (
     <section className="page py-20">
-      <div className="glass-strong mx-auto max-w-3xl p-8 sm:p-12">
+      <div className="panel mx-auto max-w-3xl p-8 sm:p-12">
         <div className="pill">
           <ServerStatus />
         </div>

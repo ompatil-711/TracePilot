@@ -1,102 +1,92 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { IncomingFigure } from "../components/IncomingFigure";
+import { ScrollIn } from "../components/ScrollIn";
+import { WindowBar } from "../components/WindowBar";
+import { useReveal } from "../lib/use-reveal";
 import { ServerStatus } from "../wake/ServerStatus";
 
 const SOURCE = "https://github.com/ompatil-711/TracePilot";
 
-const STEPS = [
-  {
-    title: "Your app throws",
-    body: "The Node SDK catches the error, removes secrets on your server and sends it in a batch.",
-  },
-  {
-    title: "The API checks it",
-    body: "It verifies the project key, applies rate limits, redacts again and puts the event on a queue.",
-  },
-  {
-    title: "A worker groups it",
-    body: "Ids, numbers and times are rewritten, then a fingerprint decides which issue the event joins.",
-  },
-  {
-    title: "You see one issue",
-    body: "One row with a count, the latest stack trace and the recent events, instead of fifty alerts.",
-  },
+const HERO_FACTS = [
+  { value: "50 to 1", label: "crashes grouped into one issue" },
+  { value: "2 passes", label: "of secret removal per event" },
+  { value: "0", label: "errors thrown into your app" },
+];
+
+const PIPELINE = [
+  { name: "Your app", detail: "SDK redacts and batches" },
+  { name: "API", detail: "checks the key, redacts again" },
+  { name: "Queue", detail: "Redis keeps the event safe" },
+  { name: "Worker", detail: "fingerprints and groups" },
+  { name: "Issues", detail: "one row in Postgres" },
+];
+
+const RAW_MESSAGES = [
+  "Payment gateway did not answer in 8423ms for cart_512983",
+  "Payment gateway did not answer in 9107ms for cart_770214",
+  "Payment gateway did not answer in 8650ms for cart_305566",
 ];
 
 const LIMITS = [
-  {
-    title: "A slow first load",
-    body: "The API runs on free hosting and sleeps after 15 idle minutes. Waking takes about a minute, and the status pill shows where it is.",
-  },
-  {
-    title: "Fresh data every night",
-    body: "The sample shop's issues reset at 03:00 UTC, so what you trigger today is gone tomorrow.",
-  },
-  {
-    title: "Ten triggers per ten minutes",
-    body: "Each visitor can run ten scenarios every ten minutes, and the demo stops at 1,000 events a day.",
-  },
+  [
+    "Slow first load",
+    "The free API sleeps after 15 idle minutes and takes about a minute to wake.",
+  ],
+  ["Nightly reset", "The sample shop's issues are cleared at 03:00 UTC."],
+  ["Fair use", "Ten scenarios per visitor every ten minutes, 1,000 events a day."],
 ];
 
-const SDK_POINTS = [
-  "Unhandled errors and rejections are caught too",
-  "User ids are hashed before they leave your server",
-  "Keys are stored as hashes and can be revoked",
-];
-
-function SectionHead({ id, title, lead }: { id: string; title: string; lead: string }) {
-  return (
-    <div className="mx-auto max-w-2xl text-center">
-      <h2 id={id} className="text-[clamp(28px,3.4vw,42px)] leading-[1.1]">
-        {title}
-      </h2>
-      <p className="mt-4 text-[17px] text-ink-soft">{lead}</p>
-    </div>
-  );
-}
-
-function Icon({ children }: { children: ReactNode }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="grid size-10 place-items-center rounded-md border border-rule bg-sheet-strong text-ok"
-    >
-      <svg
-        viewBox="0 0 24 24"
-        className="size-5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        {children}
-      </svg>
-    </span>
-  );
-}
-
-function FeatureCard({
-  icon,
+function Tile({
+  className = "",
+  from,
   title,
   body,
   children,
 }: {
-  icon: ReactNode;
+  className?: string;
+  from?: "left" | "right" | "bottom";
   title: string;
   body: string;
   children: ReactNode;
 }) {
   return (
-    <article className="glass flex flex-col p-6">
-      <Icon>{icon}</Icon>
-      <h3 className="mt-5 text-[19px]">{title}</h3>
-      <p className="mt-2 text-[15px] text-ink-soft">{body}</p>
-      <div className="mt-6 flex-1 rounded-md border border-rule bg-paper/50 p-3 font-mono text-[12px] leading-[1.7]">
-        {children}
+    <ScrollIn className={className} from={from}>
+      <article className="card lift flex h-full flex-col overflow-hidden p-6">
+        <h3 className="text-[19px] leading-tight">{title}</h3>
+        <p className="mt-1.5 max-w-md text-[15px] text-ink-soft">{body}</p>
+        <div className="mt-5 flex flex-1 flex-col justify-end">{children}</div>
+      </article>
+    </ScrollIn>
+  );
+}
+
+function Pipeline() {
+  return (
+    <div className="relative">
+      <div
+        aria-hidden="true"
+        className="absolute top-5 right-[10%] left-[10%] hidden h-px bg-rule md:block"
+      >
+        <span className="pulse-x absolute -top-[3px] size-[7px] -translate-x-1/2 rounded-full bg-ok" />
       </div>
-    </article>
+      <div aria-hidden="true" className="absolute top-5 bottom-5 left-5 w-px bg-rule md:hidden">
+        <span className="pulse-y absolute -left-[3px] size-[7px] -translate-y-1/2 rounded-full bg-ok" />
+      </div>
+      <ol className="relative grid gap-5 md:grid-cols-5">
+        {PIPELINE.map((stage, index) => (
+          <li key={stage.name} className="flex items-center gap-4 md:flex-col md:text-center">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full border border-rule bg-paper font-mono text-[13px] text-ok shadow-[0_0_0_6px_rgb(11_11_13)]">
+              {index + 1}
+            </span>
+            <span>
+              <span className="block text-[16px] font-semibold">{stage.name}</span>
+              <span className="block text-[14px] text-ink-soft">{stage.detail}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -104,8 +94,6 @@ function SdkSnippet() {
   return (
     <pre className="overflow-x-auto p-5 text-[13px] leading-[1.75]">
       <code>
-        <span className="tok-k">import</span> express <span className="tok-k">from</span>{" "}
-        <span className="tok-s">&quot;express&quot;</span>;{"\n"}
         <span className="tok-k">import</span> TracePilot <span className="tok-k">from</span>{" "}
         <span className="tok-s">&quot;tracepilot-node&quot;</span>;{"\n\n"}
         TracePilot.<span className="tok-f">init</span>({"{\n"}
@@ -114,8 +102,7 @@ function SdkSnippet() {
         ,{"\n"}
         {"  "}service: <span className="tok-s">&quot;shop-api&quot;</span>,{"\n"}
         {"});\n\n"}
-        <span className="tok-k">const</span> app = <span className="tok-f">express</span>();{"\n"}
-        <span className="tok-c">{"// ...your routes"}</span>
+        <span className="tok-c">{"// after your routes"}</span>
         {"\n"}
         app.<span className="tok-f">use</span>(TracePilot.
         <span className="tok-f">errorHandler</span>
@@ -125,23 +112,49 @@ function SdkSnippet() {
   );
 }
 
+function Section({
+  id,
+  title,
+  lead,
+  children,
+}: {
+  id: string;
+  title: string;
+  lead: string;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id} className="overflow-x-clip border-t border-rule">
+      <div className="page flex flex-col justify-center py-20 lg:min-h-[calc(100svh-4rem)] lg:py-8">
+        <div data-reveal className="grid gap-4 lg:grid-cols-2 lg:items-end">
+          <h2 id={id} className="text-[clamp(30px,3.4vw,46px)] leading-[1.05]">
+            {title}
+          </h2>
+          <p className="max-w-lg text-[17px] text-ink-soft lg:justify-self-end">{lead}</p>
+        </div>
+        <div className="mt-8 grid gap-4 lg:grid-cols-6">{children}</div>
+      </div>
+    </section>
+  );
+}
+
 export function HomePage() {
+  useReveal();
   return (
     <>
-      <section className="relative overflow-hidden">
-        <div aria-hidden="true" className="grid-backdrop absolute inset-0" />
-        <div className="page relative pt-16 pb-20 text-center sm:pt-24">
-          <div className="pill lg:hidden">
+      <section className="page grid items-center gap-12 py-14 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16 lg:py-10">
+        <div>
+          <div className="pill">
             <ServerStatus />
           </div>
-          <h1 className="hero-title mx-auto mt-6 max-w-4xl text-[clamp(42px,6.4vw,76px)] leading-[1.02] lg:mt-0">
+          <h1 className="hero-title mt-6 text-[clamp(40px,4vw,64px)] leading-[1.02]">
             Error tracking for Node.js apps
           </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-[clamp(17px,1.6vw,19px)] leading-[1.6] text-ink-soft">
+          <p className="mt-6 max-w-lg text-[17px] leading-[1.6] text-ink-soft">
             TracePilot groups repeated crashes into one issue and strips passwords, tokens and card
             numbers from every event before it reaches the database.
           </p>
-          <div className="mt-9 flex flex-wrap justify-center gap-3">
+          <div className="mt-8 flex flex-wrap gap-3">
             <Link to="/demo" className="btn btn-primary">
               Try the demo
             </Link>
@@ -149,183 +162,159 @@ export function HomePage() {
               Read the source
             </a>
           </div>
-          <p className="mt-5 text-[14px] text-ink-soft">
-            The demo sends 50 copies of one crash. You will see one issue with a count of 50.
-          </p>
-          <div className="relative mx-auto mt-14 max-w-5xl">
-            <div
-              aria-hidden="true"
-              className="absolute -inset-x-10 -top-10 bottom-0 rounded-[40px] bg-[radial-gradient(closest-side,rgb(61_214_181/0.18),transparent)] blur-2xl"
-            />
-            <div className="relative">
-              <IncomingFigure />
-            </div>
-          </div>
+          <dl className="mt-10 grid grid-cols-3 divide-x divide-rule border-t border-rule pt-6">
+            {HERO_FACTS.map((fact) => (
+              <div key={fact.value} className="px-4 first:pl-0">
+                <dt className="sr-only">{fact.label}</dt>
+                <dd className="text-[clamp(18px,1.8vw,24px)] font-[520] tracking-tight">
+                  {fact.value}
+                </dd>
+                <dd aria-hidden="true" className="mt-1 text-[13px] leading-snug text-ink-soft">
+                  {fact.label}
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
+        <IncomingFigure />
       </section>
 
-      <section aria-labelledby="features" className="page py-16 sm:py-24">
-        <SectionHead
-          id="features"
-          title="Less noise, no leaked secrets"
-          lead="Three things TracePilot does to every error, from the moment your app throws to the moment you read it."
-        />
-        <div className="mt-14 grid gap-5 md:grid-cols-3">
-          <FeatureCard
-            icon={
-              <>
-                <rect x="3" y="4" width="18" height="5" rx="1.5" />
-                <rect x="3" y="15" width="18" height="5" rx="1.5" />
-                <path d="M12 9v6" />
-              </>
-            }
-            title="One issue per bug"
-            body="Messages that differ only in ids, numbers or times get the same fingerprint, with the error type and your top three frames."
-          >
-            <p className="text-ink-soft">in 8423ms for cart_512983</p>
-            <p className="text-ink-soft">in 9107ms for cart_770214</p>
-            <p className="mt-1 text-ok">in &lt;num&gt;ms for cart_&lt;num&gt;</p>
-          </FeatureCard>
-          <FeatureCard
-            icon={
-              <>
-                <rect x="4" y="10" width="16" height="10" rx="2" />
-                <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-              </>
-            }
-            title="Secrets removed twice"
-            body="The SDK cleans each event on your server and the API cleans it again: JWTs, API keys, emails, phones and Luhn-valid cards."
-          >
-            <p>
-              <span className="text-ink-soft">email:</span>{" "}
-              <span className="redacted">visitor@sample-shop</span>
-            </p>
-            <p>
-              <span className="text-ink-soft">password:</span>{" "}
-              <span className="redacted">hunter2-dem</span>
-            </p>
-            <p>
-              <span className="text-ink-soft">user:</span> a14a714c81943f9c
-            </p>
-          </FeatureCard>
-          <FeatureCard
-            icon={
-              <>
-                <path d="M12 3 4 7v5c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V7l-8-4Z" />
-                <path d="m9 12 2 2 4-4" />
-              </>
-            }
-            title="Never breaks your app"
-            body="The SDK never throws into your code. It batches events, retries for two minutes and drops the oldest when its buffer is full."
-          >
-            <p className="flex justify-between">
-              <span className="text-ink-soft">buffer</span>
-              <span>100 events</span>
-            </p>
-            <p className="flex justify-between">
-              <span className="text-ink-soft">retry window</span>
-              <span>2 min</span>
-            </p>
-            <p className="flex justify-between">
-              <span className="text-ink-soft">errors thrown</span>
-              <span className="text-ok">0</span>
-            </p>
-          </FeatureCard>
-        </div>
-      </section>
-
-      <section aria-labelledby="flow" className="page py-16 sm:py-24">
-        <SectionHead
-          id="flow"
-          title="How an error travels"
-          lead="Four steps from a crash in your shop to one readable issue. Each step is safe to run twice."
-        />
-        <ol className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((step, index) => (
-            <li key={step.title} className="glass relative p-6">
-              <span className="font-mono text-[13px] text-ok">Step {index + 1}</span>
-              <h3 className="mt-3 text-[18px]">{step.title}</h3>
-              <p className="mt-2 text-[15px] text-ink-soft">{step.body}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section aria-labelledby="sdk" className="page py-16 sm:py-24">
-        <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <Section
+        id="inside"
+        title="What happens to every error"
+        lead="From the moment your app throws to the moment you read it. Each step is safe to run twice."
+      >
+        <Tile
+          className="lg:col-span-6"
+          title="The path of one event"
+          body="Five stops. Secrets are gone before the event waits in a queue."
+        >
           <div>
-            <h2 id="sdk" className="text-[clamp(28px,3.4vw,42px)] leading-[1.1]">
-              Send errors from Express in six lines
-            </h2>
-            <p className="mt-4 text-[17px] text-ink-soft">
-              Add the SDK, give it your project key, and put the error handler after your routes.
-            </p>
-            <ul className="mt-8 space-y-3 text-[15px]">
-              {SDK_POINTS.map((item) => (
-                <li key={item} className="flex gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="mt-1.5 grid size-4 shrink-0 place-items-center rounded-full bg-ok-wash"
-                  >
-                    <span className="size-1.5 rounded-full bg-ok" />
-                  </span>
-                  {item}
-                </li>
-              ))}
-            </ul>
+            <Pipeline />
           </div>
-          <div className="glass-strong overflow-hidden">
-            <div className="flex items-center gap-3 border-b border-rule px-4 py-3">
-              <span aria-hidden="true" className="flex gap-1.5">
-                <span className="size-2.5 rounded-full bg-ink-soft/30" />
-                <span className="size-2.5 rounded-full bg-ink-soft/30" />
-                <span className="size-2.5 rounded-full bg-ink-soft/30" />
-              </span>
-              <span className="font-mono text-[12px] text-ink-soft">src/server.ts</span>
+        </Tile>
+
+        <Tile
+          className="lg:col-span-4"
+          from="left"
+          title="One issue per bug, not per crash"
+          body="Ids, numbers, emails and times are rewritten before grouping. Messages that differ only there share one fingerprint."
+        >
+          <div className="rounded-md border border-rule bg-paper p-4 font-mono text-[12px] leading-[1.7]">
+            {RAW_MESSAGES.map((message, index) => (
+              <p
+                key={message}
+                className="truncate text-ink-soft"
+                style={{ opacity: 1 - index * 0.15 }}
+              >
+                {message}
+              </p>
+            ))}
+            <div className="my-3 h-px bg-rule" />
+            <div className="flex items-center justify-between gap-3">
+              <p className="truncate text-ok">
+                Payment gateway did not answer in &lt;num&gt;ms for cart_&lt;num&gt;
+              </p>
+              <span className="shrink-0 rounded-full bg-ok-wash px-2.5 py-0.5 text-ok">x 50</span>
             </div>
+          </div>
+        </Tile>
+
+        <Tile
+          className="lg:col-span-2"
+          from="right"
+          title="Secrets removed twice"
+          body="Once by the SDK on your server, once by the API before queueing."
+        >
+          <div className="rounded-md border border-rule bg-paper p-4 font-mono text-[12px] leading-[1.9]">
+            <p>
+              <span className="text-ink-soft">authorization:</span>{" "}
+              <span className="redacted">Bearer eyJhbGciOi</span>
+            </p>
+            <p>
+              <span className="text-ink-soft">card:</span>{" "}
+              <span className="redacted">4242 4242 4242 4242</span>
+            </p>
+            <p>
+              <span className="text-ink-soft">user:</span> a14a714c81943f9c{" "}
+              <span className="text-ok">hashed</span>
+            </p>
+          </div>
+        </Tile>
+      </Section>
+
+      <Section
+        id="setup"
+        title="Add it to your app in six lines"
+        lead="Install the SDK, give it your project key, and put the error handler after your routes."
+      >
+        <Tile
+          className="lg:col-span-2"
+          from="left"
+          title="Never breaks your app"
+          body="The SDK swallows its own failures and keeps going."
+        >
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              ["100", "events buffered"],
+              ["2 min", "retry window"],
+              ["0", "throws"],
+            ].map(([value, label]) => (
+              <div key={label} className="rounded-md border border-rule bg-sheet px-3 py-3">
+                <p className="text-[20px] font-semibold tracking-tight">{value}</p>
+                <p className="text-[12.5px] text-ink-soft">{label}</p>
+              </div>
+            ))}
+          </div>
+        </Tile>
+
+        <ScrollIn className="lg:col-span-4" from="right">
+          <div className="panel h-full overflow-hidden">
+            <WindowBar title="src/server.ts" />
             <SdkSnippet />
           </div>
-        </div>
-      </section>
+        </ScrollIn>
 
-      <section aria-labelledby="limits" className="page py-16 sm:py-24">
-        <SectionHead
-          id="limits"
-          title="What to expect from the demo"
-          lead="It runs on free hosting, so a few honest limits apply."
-        />
-        <dl className="mt-14 grid gap-5 md:grid-cols-3">
-          {LIMITS.map((limit) => (
-            <div key={limit.title} className="glass p-6">
-              <dt className="text-[17px] font-semibold">{limit.title}</dt>
-              <dd className="mt-2 text-[15px] text-ink-soft">{limit.body}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+        <ScrollIn className="lg:col-span-6">
+          <article className="card lift h-full p-6">
+            <h3 className="text-[19px] leading-tight">Before you try the demo</h3>
+            <dl className="mt-2 grid gap-x-8 divide-y divide-rule md:grid-cols-3 md:divide-y-0">
+              {LIMITS.map(([title, body]) => (
+                <div
+                  key={title}
+                  className="py-3 md:border-l md:border-rule md:pl-5 md:first:border-l-0 md:first:pl-0"
+                >
+                  <dt className="text-[15px] font-semibold">{title}</dt>
+                  <dd className="text-[14px] text-ink-soft">{body}</dd>
+                </div>
+              ))}
+            </dl>
+          </article>
+        </ScrollIn>
+      </Section>
 
-      <section aria-labelledby="cta" className="page pb-16 sm:pb-24">
-        <div className="glass-strong relative overflow-hidden px-6 py-14 text-center sm:px-12">
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-[radial-gradient(40rem_16rem_at_50%_0%,rgb(61_214_181/0.18),transparent),radial-gradient(30rem_14rem_at_90%_100%,rgb(255_107_107/0.14),transparent)]"
-          />
-          <div className="relative">
-            <h2 id="cta" className="text-[clamp(28px,3.4vw,40px)] leading-[1.1]">
-              Watch 50 crashes become one issue
-            </h2>
-            <p className="mx-auto mt-4 max-w-xl text-ink-soft">
-              No sign-up. Break the sample shop, then open the issue and read its stack trace.
-            </p>
-            <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <Link to="/demo" className="btn btn-primary">
-                Try the demo
-              </Link>
-              <a href={SOURCE} className="btn btn-secondary">
-                Read the source
-              </a>
+      <section aria-labelledby="cta" className="overflow-x-clip border-t border-rule">
+        <div className="page py-20 lg:py-28">
+          <ScrollIn>
+            <div className="panel flex flex-col gap-6 px-6 py-10 sm:px-10 lg:flex-row lg:items-center lg:justify-between lg:py-12">
+              <div>
+                <h2 id="cta" className="text-[clamp(26px,3vw,38px)] leading-[1.1]">
+                  Watch 50 crashes become one issue
+                </h2>
+                <p className="mt-2 text-ink-soft">
+                  No sign-up. Break the sample shop and see the issue it creates.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <Link to="/demo" className="btn btn-primary">
+                  Try the demo
+                </Link>
+                <a href={SOURCE} className="btn btn-secondary">
+                  Read the source
+                </a>
+              </div>
             </div>
-          </div>
+          </ScrollIn>
         </div>
       </section>
     </>

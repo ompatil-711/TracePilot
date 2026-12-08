@@ -1,16 +1,17 @@
 import { Link, NavLink, Outlet } from "react-router";
-import { ServerStatus } from "../wake/ServerStatus";
+import { useScrolled } from "../lib/use-reveal";
 import { WakeProvider } from "../wake/WakeProvider";
 import { Logo } from "./Logo";
 
 const SOURCE = "https://github.com/ompatil-711/TracePilot";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
-  `inline-flex min-h-10 items-center rounded-md px-3 text-[14px] transition-colors ${
-    isActive ? "bg-sheet-strong text-ink" : "text-ink-soft hover:text-ink"
+  `inline-flex min-h-9 items-center rounded-full px-3 text-[14px] transition-colors duration-150 ${
+    isActive ? "text-ink" : "text-ink-soft hover:bg-sheet-strong hover:text-ink"
   }`;
 
 export function Layout() {
+  const scrolled = useScrolled();
   return (
     <WakeProvider>
       <div className="flex min-h-screen flex-col">
@@ -20,20 +21,21 @@ export function Layout() {
         >
           Skip to content
         </a>
-        <header className="sticky top-0 z-40 border-b border-rule bg-paper/60 backdrop-blur-xl">
+        <header
+          className={`sticky top-0 z-40 border-b transition-colors duration-300 ${
+            scrolled ? "border-rule bg-paper/85 backdrop-blur-md" : "border-transparent bg-paper"
+          }`}
+        >
           <nav aria-label="Main" className="page flex min-h-16 items-center gap-4">
             <Link
               to="/"
-              className="mr-auto inline-flex min-h-10 items-center gap-2.5 text-[17px] font-semibold tracking-tight"
+              className="mr-auto inline-flex min-h-10 items-center gap-2.5 text-[17px] font-medium tracking-tight"
             >
               <Logo />
               TracePilot
             </Link>
-            <div className="hidden lg:block">
-              <ServerStatus />
-            </div>
             <div className="flex items-center gap-1">
-              <NavLink to="/" end className={navClass}>
+              <NavLink to="/" end className={(state) => `${navClass(state)} max-sm:hidden`}>
                 Overview
               </NavLink>
               <NavLink to="/demo" className={navClass}>
@@ -42,13 +44,17 @@ export function Layout() {
               <a href={SOURCE} className={`${navClass({ isActive: false })} max-sm:hidden`}>
                 GitHub
               </a>
+              <span aria-hidden="true" className="mx-2 h-4 w-px bg-rule-strong max-sm:hidden" />
+              <Link to="/demo" className="btn btn-primary min-h-9 px-3.5 text-[13px]">
+                Try the demo
+              </Link>
             </div>
           </nav>
         </header>
         <main id="main" className="flex-1">
           <Outlet />
         </main>
-        <footer className="border-t border-rule bg-paper/40 backdrop-blur-xl">
+        <footer className="border-t border-rule">
           <div className="page flex flex-col gap-3 py-8 text-[14px] text-ink-soft sm:flex-row sm:items-center sm:justify-between">
             <p className="flex items-center gap-2.5">
               <Logo />
