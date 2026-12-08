@@ -1,5 +1,7 @@
+import { Link } from "react-router";
 import type { Issue } from "../lib/endpoints";
-import { changeOf, timeAgo, type Baseline } from "./demo-logic";
+import { timeAgo } from "../lib/time";
+import { changeOf, type Baseline } from "./demo-logic";
 
 interface DemoIssuesProps {
   issues: Issue[] | undefined;
@@ -61,9 +63,13 @@ export function DemoIssues({
                 }`}
               >
                 <div className="min-w-0">
-                  <p className="truncate font-mono text-[14px] text-ink" title={issue.title}>
+                  <Link
+                    to={`/demo/issues/${issue.id}`}
+                    className="block truncate font-mono text-[14px] text-ink underline decoration-transparent underline-offset-4 transition-colors hover:decoration-ink"
+                    title={issue.title}
+                  >
                     {issue.title}
-                  </p>
+                  </Link>
                   <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-soft">
                     <span
                       className={`rounded-full border px-2 py-px text-[12px] ${STATUS_CLASS[issue.status]}`}

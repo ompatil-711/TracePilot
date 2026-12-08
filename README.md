@@ -19,13 +19,9 @@ lost in the noise, and each investigation often starts from zero.
 - Show issues on a web dashboard, with a guided demo.
 - Later, explain an issue using similar past issues and their fixes, with citations.
 
-## Planned architecture
+## Built with
 
-```text
-App + SDK -> API -> queue -> worker -> PostgreSQL -> dashboard
-```
-
-Planned stack: TypeScript, Node.js with Express, PostgreSQL with pgvector, Redis with BullMQ,
+TypeScript, Node.js with Express, PostgreSQL with pgvector, Redis with BullMQ,
 React, and Gemini for the AI features.
 
 ## What exists today

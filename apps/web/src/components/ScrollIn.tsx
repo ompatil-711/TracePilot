@@ -20,8 +20,7 @@ export function ScrollIn({
   const gap = distance ?? (from === "bottom" ? 32 : 56);
   const start = from === "left" ? -gap : gap;
   const shift = useTransform(progress, [0, 1], [start, 0]);
-  const opacity = useTransform(progress, [0, 0.8], [0.35, 1]);
-  const style = from === "bottom" ? { y: shift, opacity } : { x: shift, opacity };
+  const style = from === "bottom" ? { y: shift } : { x: shift };
 
   return (
     <motion.div ref={ref} className={className} style={style}>

@@ -164,7 +164,7 @@
     color: #f5c97a;
   }
   .tok-c {
-    color: #6c768a;
+    color: #7d879b;
   }
 }
 
@@ -183,34 +183,8 @@
     animation: redact 420ms cubic-bezier(0.6, 0, 0.3, 1) 1.15s forwards;
   }
 
-  .pulse-x {
-    animation: travel 3.2s cubic-bezier(0.5, 0, 0.5, 1) infinite;
-  }
-
-  .pulse-y {
-    animation: travel-down 3.2s cubic-bezier(0.5, 0, 0.5, 1) infinite;
-  }
-
   .incoming-issue {
     animation: issue-in 500ms ease-out 1.9s both;
-  }
-}
-
-@keyframes travel {
-  from {
-    left: 0%;
-  }
-  to {
-    left: 100%;
-  }
-}
-
-@keyframes travel-down {
-  from {
-    top: 0%;
-  }
-  to {
-    top: 100%;
   }
 }
 

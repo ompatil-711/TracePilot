@@ -11,6 +11,7 @@ interface FakeState {
   triggersLeft: number;
   count: number;
   triggerError?: { status: number; code: string };
+  issuesHang?: boolean;
 }
 
 const SCENARIOS = [
@@ -61,6 +62,7 @@ function fakeServer(state: FakeState) {
       );
     }
     if (path === "/v1/demo/scenarios") return Promise.resolve(json({ scenarios: SCENARIOS }));
+    if (path === "/v1/demo/issues" && state.issuesHang) return new Promise<Response>(() => {});
     if (path === "/v1/demo/issues") {
       const issues =
         state.count === 0
@@ -157,6 +159,16 @@ describe("DemoPage", () => {
 
     const card = await screen.findByRole("article", { name: "Break checkout" });
     expect(await screen.findByText(/used all ten runs/i)).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Run" })).toBeDisabled();
+  });
+
+  it("keeps runs disabled until the issue list has loaded", async () => {
+    state.hasSession = true;
+    state.issuesHang = true;
+    renderDemo();
+
+    const card = await screen.findByRole("article", { name: "Break checkout" });
+    expect(screen.getByText(/loading issues/i)).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: "Run" })).toBeDisabled();
   });
 

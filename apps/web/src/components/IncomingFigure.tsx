@@ -118,7 +118,7 @@ export function IncomingFigure() {
                 className="incoming-line grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 border-b border-rule px-4 py-1.5"
                 style={{ animationDelay: `${150 + index * 170}ms` }}
               >
-                <span className="pt-px font-mono text-[11.5px] text-ink-soft/70">{line.time}</span>
+                <span className="pt-px font-mono text-[11.5px] text-ink-soft">{line.time}</span>
                 <span className="min-w-0">
                   <span className="flex items-center gap-2 text-[13px]">
                     <span

@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet } from "react-router";
+import { Link, NavLink, Outlet, ScrollRestoration } from "react-router";
 import { useScrolled } from "../lib/use-reveal";
 import { WakeProvider } from "../wake/WakeProvider";
 import { Logo } from "./Logo";
@@ -54,11 +54,11 @@ export function Layout() {
         <main id="main" className="flex-1">
           <Outlet />
         </main>
+        <ScrollRestoration />
         <footer className="border-t border-rule">
           <div className="page flex flex-col gap-3 py-8 text-[14px] text-ink-soft sm:flex-row sm:items-center sm:justify-between">
             <p className="flex items-center gap-2.5">
-              <Logo />
-              TracePilot is a portfolio project. The demo shop and its errors are made up.
+              <Logo />© 2026 Om Patil. The demo runs a sample shop on the live TracePilot pipeline.
             </p>
             <a className="link" href={SOURCE}>
               Source on GitHub

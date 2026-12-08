@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { DemoIssues } from "../demo/DemoIssues";
 import { ScenarioCard } from "../demo/ScenarioCard";
 import { demoProblem, takeBaseline, type Baseline } from "../demo/demo-logic";
+import { useNow } from "../lib/use-now";
 import { demoApi, type DemoSession, type TriggerResult } from "../lib/endpoints";
 import { ServerStatus } from "../wake/ServerStatus";
 import { useWake } from "../wake/WakeProvider";
@@ -12,15 +13,6 @@ const POLL_MS = 1_500;
 
 const sessionKey = ["demo", "session"] as const;
 const issuesKey = ["demo", "issues"] as const;
-
-function useNow(intervalMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(timer);
-  }, [intervalMs]);
-  return now;
-}
 
 function Intro({ children }: { children?: ReactNode }) {
   return (
@@ -229,7 +221,7 @@ function DemoRunning({ session }: { session: DemoSession }) {
                 scenario={scenario}
                 step={index + 1}
                 running={trigger.isPending && trigger.variables === scenario.id}
-                disabled={trigger.isPending || outOfRuns}
+                disabled={trigger.isPending || outOfRuns || issues.isPending}
                 result={results[scenario.id]}
                 onRun={() => trigger.mutate(scenario.id)}
               />

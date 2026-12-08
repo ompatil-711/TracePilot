@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { AboutDeveloper } from "../components/AboutDeveloper";
 import { IncomingFigure } from "../components/IncomingFigure";
 import { ScrollIn } from "../components/ScrollIn";
 import { WindowBar } from "../components/WindowBar";
@@ -12,14 +13,6 @@ const HERO_FACTS = [
   { value: "50 to 1", label: "crashes grouped into one issue" },
   { value: "2 passes", label: "of secret removal per event" },
   { value: "0", label: "errors thrown into your app" },
-];
-
-const PIPELINE = [
-  { name: "Your app", detail: "SDK redacts and batches" },
-  { name: "API", detail: "checks the key, redacts again" },
-  { name: "Queue", detail: "Redis keeps the event safe" },
-  { name: "Worker", detail: "fingerprints and groups" },
-  { name: "Issues", detail: "one row in Postgres" },
 ];
 
 const RAW_MESSAGES = [
@@ -61,35 +54,6 @@ function Tile({
   );
 }
 
-function Pipeline() {
-  return (
-    <div className="relative">
-      <div
-        aria-hidden="true"
-        className="absolute top-5 right-[10%] left-[10%] hidden h-px bg-rule md:block"
-      >
-        <span className="pulse-x absolute -top-[3px] size-[7px] -translate-x-1/2 rounded-full bg-ok" />
-      </div>
-      <div aria-hidden="true" className="absolute top-5 bottom-5 left-5 w-px bg-rule md:hidden">
-        <span className="pulse-y absolute -left-[3px] size-[7px] -translate-y-1/2 rounded-full bg-ok" />
-      </div>
-      <ol className="relative grid gap-5 md:grid-cols-5">
-        {PIPELINE.map((stage, index) => (
-          <li key={stage.name} className="flex items-center gap-4 md:flex-col md:text-center">
-            <span className="grid size-10 shrink-0 place-items-center rounded-full border border-rule bg-paper font-mono text-[13px] text-ok shadow-[0_0_0_6px_rgb(11_11_13)]">
-              {index + 1}
-            </span>
-            <span>
-              <span className="block text-[16px] font-semibold">{stage.name}</span>
-              <span className="block text-[14px] text-ink-soft">{stage.detail}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
 function SdkSnippet() {
   return (
     <pre className="overflow-x-auto p-5 text-[13px] leading-[1.75]">
@@ -124,8 +88,8 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className="overflow-x-clip border-t border-rule">
-      <div className="page flex flex-col justify-center py-20 lg:min-h-[calc(100svh-4rem)] lg:py-8">
+    <section aria-labelledby={id} className="overflow-x-clip">
+      <div className="page flex flex-col py-20 lg:py-28">
         <div data-reveal className="grid gap-4 lg:grid-cols-2 lg:items-end">
           <h2 id={id} className="text-[clamp(30px,3.4vw,46px)] leading-[1.05]">
             {title}
@@ -182,30 +146,20 @@ export function HomePage() {
       <Section
         id="inside"
         title="What happens to every error"
-        lead="From the moment your app throws to the moment you read it. Each step is safe to run twice."
+        lead="Tested with 10,000 errors and a forced crash halfway through: nothing was lost, nothing was counted twice."
       >
-        <Tile
-          className="lg:col-span-6"
-          title="The path of one event"
-          body="Five stops. Secrets are gone before the event waits in a queue."
-        >
-          <div>
-            <Pipeline />
-          </div>
-        </Tile>
-
         <Tile
           className="lg:col-span-4"
           from="left"
           title="One issue per bug, not per crash"
-          body="Ids, numbers, emails and times are rewritten before grouping. Messages that differ only there share one fingerprint."
+          body="Errors that differ only in ids, numbers or times are the same bug, so 50 crashes become one issue you can read."
         >
           <div className="rounded-md border border-rule bg-paper p-4 font-mono text-[12px] leading-[1.7]">
             {RAW_MESSAGES.map((message, index) => (
               <p
                 key={message}
                 className="truncate text-ink-soft"
-                style={{ opacity: 1 - index * 0.15 }}
+                style={{ opacity: 1 - index * 0.07 }}
               >
                 {message}
               </p>
@@ -224,7 +178,7 @@ export function HomePage() {
           className="lg:col-span-2"
           from="right"
           title="Secrets removed twice"
-          body="Once by the SDK on your server, once by the API before queueing."
+          body="Once on your server and again when it reaches TracePilot. Passwords, tokens and card numbers are never stored."
         >
           <div className="rounded-md border border-rule bg-paper p-4 font-mono text-[12px] leading-[1.9]">
             <p>
@@ -293,8 +247,8 @@ export function HomePage() {
         </ScrollIn>
       </Section>
 
-      <section aria-labelledby="cta" className="overflow-x-clip border-t border-rule">
-        <div className="page py-20 lg:py-28">
+      <section aria-labelledby="cta" className="overflow-x-clip">
+        <div className="page py-20 lg:py-24">
           <ScrollIn>
             <div className="panel flex flex-col gap-6 px-6 py-10 sm:px-10 lg:flex-row lg:items-center lg:justify-between lg:py-12">
               <div>
@@ -317,6 +271,8 @@ export function HomePage() {
           </ScrollIn>
         </div>
       </section>
+
+      <AboutDeveloper />
     </>
   );
 }
