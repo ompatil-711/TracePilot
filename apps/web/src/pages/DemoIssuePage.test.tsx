@@ -74,16 +74,60 @@ const DETAIL: IssueDetail = {
   ],
 };
 
-function serve(answer: (path: string) => Response) {
+const FULL: IssueDetail = {
+  ...DETAIL,
+  timeline: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 6],
+  releases: ["1.4.2"],
+  notes: [
+    {
+      id: "n1",
+      kind: "resolution",
+      body: "Stopped logging the password field.",
+      author: "member",
+      mine: false,
+      createdAt: "2026-12-06T10:00:00.000Z",
+    },
+  ],
+};
+
+interface Call {
+  path: string;
+  method: string;
+  body: unknown;
+}
+
+type Answer = (call: Call) => Response | undefined;
+
+function serve(answer: Answer) {
+  const calls: Call[] = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn((path: string) =>
-      Promise.resolve(
-        path === "/health" || path === "/ready" ? Response.json({ status: "ok" }) : answer(path),
-      ),
-    ),
+    vi.fn((path: string, init?: RequestInit) => {
+      const call: Call = {
+        path,
+        method: init?.method ?? "GET",
+        body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+      };
+      calls.push(call);
+      if (path === "/health" || path === "/ready") {
+        return Promise.resolve(Response.json({ status: "ok" }));
+      }
+      const custom = answer(call);
+      if (custom) return Promise.resolve(custom);
+      if (path === "/v1/demo/session") {
+        return Promise.resolve(
+          Response.json({ projectId: "p", expiresAt: "2026-12-08T12:00:00.000Z" }),
+        );
+      }
+      return Promise.resolve(
+        Response.json({ error: { code: "NOT_FOUND", message: "x" } }, { status: 404 }),
+      );
+    }),
   );
+  return calls;
 }
+
+const ISSUE_PATH = `/v1/demo/issues/${ISSUE_ID}`;
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
@@ -100,11 +144,7 @@ afterEach(() => {
 
 describe("DemoIssuePage", () => {
   it("shows the issue, its stack and what was redacted", async () => {
-    serve((path) =>
-      path === `/v1/demo/issues/${ISSUE_ID}`
-        ? Response.json(DETAIL)
-        : Response.json({ error: { code: "NOT_FOUND", message: "x" } }, { status: 404 }),
-    );
+    serve(({ path }) => (path === ISSUE_PATH ? Response.json(DETAIL) : undefined));
     const user = userEvent.setup();
     renderAt(`/demo/issues/${ISSUE_ID}`);
 
@@ -130,23 +170,136 @@ describe("DemoIssuePage", () => {
     expect(screen.getByRole("list", { name: "Tags" })).toHaveTextContent("user: a14a714c81943f9c");
     expect(screen.getByText(/latest 2 of 12 events/i)).toBeInTheDocument();
     expect(screen.queryByText("hunter2-demo")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "← All issues" })).toHaveAttribute(
+      "href",
+      "/demo/issues",
+    );
+  });
+
+  it("shows the 14-day timeline and the notes", async () => {
+    serve(({ path }) => (path === ISSUE_PATH ? Response.json(FULL) : undefined));
+    renderAt(`/demo/issues/${ISSUE_ID}`);
+
+    const chart = await screen.findByRole("figure", { name: "Events, last 14 days" });
+    expect(chart).toHaveTextContent("12 in total");
+    expect(within(chart).getByRole("row", { name: "Today 6" })).toBeInTheDocument();
+
+    const notes = screen.getByRole("region", { name: /notes/i });
+    expect(within(notes).getByText("Stopped logging the password field.")).toBeInTheDocument();
+    expect(within(notes).getByText("resolution")).toBeInTheDocument();
+    expect(within(notes).getByText("Team member")).toBeInTheDocument();
+    expect(within(notes).getByText(/visible to every visitor/)).toBeInTheDocument();
+  });
+
+  it("resolves an issue with a note, then offers to reopen it", async () => {
+    let status = "open";
+    const calls = serve(({ path, method, body }) => {
+      if (path !== ISSUE_PATH) return undefined;
+      if (method === "PATCH") {
+        status = (body as { status: string }).status;
+        return Response.json({ issue: { ...FULL.issue, status } });
+      }
+      return Response.json({ ...FULL, issue: { ...FULL.issue, status } });
+    });
+    const user = userEvent.setup();
+    renderAt(`/demo/issues/${ISSUE_ID}`);
+
+    await user.click(await screen.findByRole("button", { name: "Resolve" }));
+    const note = screen.getByLabelText(/how was it fixed/i);
+    expect(note).toHaveFocus();
+    await user.type(note, "  Masked the field  ");
+    await user.click(screen.getByRole("button", { name: "Mark resolved" }));
+
+    expect(await screen.findByText(/marked as resolved/i)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Reopen" })).toBeInTheDocument();
+    expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({
+      status: "resolved",
+      note: "Masked the field",
+    });
+
+    await user.click(screen.getByRole("button", { name: "Reopen" }));
+    expect(await screen.findByRole("button", { name: "Ignore" })).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === "PATCH").at(-1)?.body).toEqual({
+      status: "open",
+    });
+  });
+
+  it("shows the server's message when the action limit is hit", async () => {
+    serve(({ path, method }) => {
+      if (path !== ISSUE_PATH) return undefined;
+      if (method === "PATCH") {
+        return Response.json(
+          { error: { code: "RATE_LIMITED", message: "Too many changes; wait a few minutes" } },
+          { status: 429 },
+        );
+      }
+      return Response.json(FULL);
+    });
+    const user = userEvent.setup();
+    renderAt(`/demo/issues/${ISSUE_ID}`);
+
+    await user.click(await screen.findByRole("button", { name: "Ignore" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many changes");
+  });
+
+  it("adds a note, and refuses an empty one", async () => {
+    let notes = FULL.notes ?? [];
+    const calls = serve(({ path, method, body }) => {
+      if (path === `${ISSUE_PATH}/notes` && method === "POST") {
+        const note = {
+          id: "n2",
+          kind: "comment" as const,
+          body: (body as { body: string }).body,
+          author: "demo" as const,
+          mine: false,
+          createdAt: new Date().toISOString(),
+        };
+        notes = [...notes, note];
+        return Response.json({ note }, { status: 201 });
+      }
+      return path === ISSUE_PATH ? Response.json({ ...FULL, notes }) : undefined;
+    });
+    const user = userEvent.setup();
+    renderAt(`/demo/issues/${ISSUE_ID}`);
+
+    const add = await screen.findByRole("button", { name: "Add note" });
+    await user.click(add);
+    expect(screen.getByText("Write something first.")).toBeInTheDocument();
+    expect(calls.some((call) => call.method === "POST")).toBe(false);
+
+    await user.type(screen.getByLabelText("Add a note"), "Checking the login form");
+    await user.click(add);
+    expect(await screen.findByText("Checking the login form")).toBeInTheDocument();
+    expect(screen.getByLabelText("Add a note")).toHaveValue("");
+    expect(screen.getByRole("heading", { name: "Notes (2)" })).toBeInTheDocument();
   });
 
   it("explains a missing issue", async () => {
-    serve(() => Response.json({ error: { code: "NOT_FOUND", message: "x" } }, { status: 404 }));
+    serve(() => undefined);
     renderAt(`/demo/issues/${ISSUE_ID}`);
     expect(await screen.findByRole("heading", { name: "Issue not found" })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(/nightly demo reset/i);
   });
 
-  it("sends visitors without a session back to start the demo", async () => {
-    serve(() =>
-      Response.json({ error: { code: "DEMO_SESSION_REQUIRED", message: "x" } }, { status: 401 }),
-    );
+  it("offers to start the demo in place when there is no session", async () => {
+    let started = false;
+    serve(({ path, method }) => {
+      if (path === "/v1/demo/session" && method === "POST") {
+        started = true;
+        return Response.json({ projectId: "p", expiresAt: "2026-12-08T12:00:00.000Z" });
+      }
+      if (path === "/v1/demo/session" && !started) {
+        return Response.json(
+          { error: { code: "DEMO_SESSION_REQUIRED", message: "x" } },
+          { status: 401 },
+        );
+      }
+      return path === ISSUE_PATH ? Response.json(DETAIL) : undefined;
+    });
+    const user = userEvent.setup();
     renderAt(`/demo/issues/${ISSUE_ID}`);
-    expect(await screen.findByRole("link", { name: "Start the demo" })).toHaveAttribute(
-      "href",
-      "/demo",
-    );
+
+    await user.click(await screen.findByRole("button", { name: "Start the demo" }));
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("LoginError");
   });
 });

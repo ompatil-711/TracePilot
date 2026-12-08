@@ -49,7 +49,14 @@ test("home page works with the keyboard and always shows focus", async ({ page }
 
 test("the demo can be used without a mouse", async ({ page }) => {
   await page.goto("/demo");
-  await expect(page.getByRole("button", { name: "End demo" })).toBeVisible({ timeout: WAKE_MS });
+  const start = page.getByRole("button", { name: "Start the demo" });
+  const end = page.getByRole("button", { name: "End demo" });
+  await expect(start.or(end)).toBeVisible({ timeout: WAKE_MS });
+  if (await start.isVisible()) {
+    await start.focus();
+    await page.keyboard.press("Enter");
+  }
+  await expect(end).toBeVisible();
   const issues = page.getByRole("region", { name: "Issues in the sample shop" });
   await expect(issues.getByRole("listitem").first()).toBeVisible();
 

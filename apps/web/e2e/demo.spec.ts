@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { DEMO_STATE } from "./paths";
 
 const WAKE_MS = 150_000;
 const WORKER_MS = 20_000;
@@ -33,7 +34,15 @@ test("a visitor tries the demo from the home page to an issue and back", async (
   await expect(body).not.toContainText("hunter2-demo");
   await expect(body).not.toContainText("visitor@sample-shop.test");
 
-  await page.getByRole("link", { name: /back to the demo/i }).click();
+  await expect(page.getByRole("figure", { name: "Events, last 14 days" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /^(Resolve|Reopen|Stop ignoring)$/ }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Break the shop" }).click();
   await end.click();
   await expect(start).toBeVisible();
+
+  await start.click();
+  await expect(end).toBeVisible();
+  await page.context().storageState({ path: DEMO_STATE });
 });

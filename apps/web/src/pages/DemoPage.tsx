@@ -129,7 +129,7 @@ function DemoRunning({ session }: { session: DemoSession }) {
 
   const issues = useQuery({
     queryKey: issuesKey,
-    queryFn: demoApi.issues,
+    queryFn: () => demoApi.issues(),
     refetchInterval: watching ? POLL_MS : false,
   });
 

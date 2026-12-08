@@ -36,10 +36,16 @@ export function Layout() {
             </Link>
             <div className="flex items-center gap-1">
               <NavLink to="/" end className={(state) => `${navClass(state)} max-sm:hidden`}>
-                Overview
+                Home
               </NavLink>
-              <NavLink to="/demo" className={navClass}>
+              <NavLink to="/demo" end className={navClass}>
                 Demo
+              </NavLink>
+              <NavLink
+                to="/demo/overview"
+                className={(state) => `${navClass(state)} max-[400px]:hidden`}
+              >
+                Dashboard
               </NavLink>
               <a href={SOURCE} className={`${navClass({ isActive: false })} max-sm:hidden`}>
                 GitHub

@@ -1,3 +1,4 @@
+import { STATUS_CLASS } from "../dashboard/level";
 import { Link } from "react-router";
 import type { Issue } from "../lib/endpoints";
 import { timeAgo } from "../lib/time";
@@ -12,12 +13,6 @@ interface DemoIssuesProps {
   now: number;
   onRetry: () => void;
 }
-
-const STATUS_CLASS: Record<Issue["status"], string> = {
-  open: "border-signal/40 bg-signal-wash text-signal",
-  resolved: "border-ok/40 bg-ok-wash text-ok",
-  ignored: "border-rule-strong text-ink-soft",
-};
 
 export function DemoIssues({
   issues,

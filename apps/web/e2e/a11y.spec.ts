@@ -54,5 +54,38 @@ test("demo and issue detail have no violations", async ({ page }) => {
     .getByRole("button", { name: /show \d+ library frame/i })
     .first()
     .click();
+  await expect(page.getByRole("figure", { name: /^Events, last/ })).toBeVisible();
+  await expectNoViolations(page);
+
+  const resolve = page.getByRole("button", { name: "Resolve" });
+  if (await resolve.isVisible()) {
+    await resolve.click();
+    await expect(page.getByLabel(/how was it fixed/i)).toBeFocused();
+    await expectNoViolations(page);
+    await page.getByRole("button", { name: "Cancel" }).click();
+  }
+});
+
+test("demo overview has no violations", async ({ page }) => {
+  await page.goto("/demo/overview");
+  const start = page.getByRole("button", { name: "Start the demo" });
+  const heading = page.getByRole("heading", { name: "Overview" });
+  await expect(start.or(heading)).toBeVisible({ timeout: WAKE_MS });
+  if (await start.isVisible()) {
+    await expectNoViolations(page);
+    await start.click();
+  }
+  await expect(page.getByRole("figure", { name: "Events per day" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Noisiest open issues" })).toBeVisible();
+  await expectNoViolations(page);
+});
+
+test("demo issue list has no violations", async ({ page }) => {
+  await page.goto("/demo/issues?status=all");
+  const start = page.getByRole("button", { name: "Start the demo" });
+  const heading = page.getByRole("heading", { name: "Issues", level: 1 });
+  await expect(start.or(heading)).toBeVisible({ timeout: WAKE_MS });
+  if (await start.isVisible()) await start.click();
+  await expect(page.getByText(/issues? shown/)).toBeVisible();
   await expectNoViolations(page);
 });

@@ -27,6 +27,7 @@ PROJECT_PLAN.md
 CLAUDE.md
 CLAUDE.local.md
 AGENTS.md
+GEMINI.md
 .claude/
 docs/PROGRESS.md
 docs/PLAN_UPDATES.md
@@ -34,3 +35,6 @@ docs/LEARNING.md
 docs/*.pdf
 
 .taste-skill/
+
+# GitHub profile README draft (belongs in the ompatil-711/ompatil-711 repo)
+profile-readme/

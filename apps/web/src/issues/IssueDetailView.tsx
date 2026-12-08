@@ -1,3 +1,4 @@
+import { STATUS_CLASS } from "../dashboard/level";
 import type { ReactNode } from "react";
 import { WindowBar } from "../components/WindowBar";
 import type { IssueDetail } from "../lib/endpoints";
@@ -5,12 +6,6 @@ import { dateTime, timeAgo } from "../lib/time";
 import { countRedacted, pretty } from "./issue-format";
 import { RedactedText } from "./RedactedText";
 import { StackTrace } from "./StackTrace";
-
-const STATUS_CLASS = {
-  open: "border-signal/40 bg-signal-wash text-signal",
-  resolved: "border-ok/40 bg-ok-wash text-ok",
-  ignored: "border-rule-strong text-ink-soft",
-} as const;
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -21,7 +16,15 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function IssueDetailView({ detail, now }: { detail: IssueDetail; now: number }) {
+interface IssueDetailViewProps {
+  detail: IssueDetail;
+  now: number;
+  actions?: ReactNode;
+  timeline?: ReactNode;
+  notes?: ReactNode;
+}
+
+export function IssueDetailView({ detail, now, actions, timeline, notes }: IssueDetailViewProps) {
   const { issue, latestEvent: event, recentEvents } = detail;
   const context = event ? Object.entries(event.context) : [];
   const tags = event ? Object.entries(event.tags) : [];
@@ -51,6 +54,7 @@ export function IssueDetailView({ detail, now }: { detail: IssueDetail; now: num
             before storing it.
           </p>
         ) : null}
+        {actions ? <div className="mt-5">{actions}</div> : null}
       </header>
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-y border-rule py-5 sm:grid-cols-4">
@@ -61,6 +65,8 @@ export function IssueDetailView({ detail, now }: { detail: IssueDetail; now: num
           {issue.reopenedCount === 0 ? "never" : `${issue.reopenedCount}×`}
         </Fact>
       </dl>
+
+      {timeline}
 
       {event ? (
         <>
@@ -150,6 +156,8 @@ export function IssueDetailView({ detail, now }: { detail: IssueDetail; now: num
       ) : (
         <p className="text-[14px] text-ink-soft">No events are stored for this issue yet.</p>
       )}
+
+      {notes}
     </article>
   );
 }
