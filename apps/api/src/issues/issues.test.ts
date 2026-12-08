@@ -194,3 +194,112 @@ describe("GET /v1/projects/:id/issues/:issueId", () => {
     expect(res.status).toBe(400);
   });
 });
+
+interface ListBody {
+  issues: (IssueView & { level: string; trend: number[] })[];
+  nextCursor: string | null;
+}
+
+describe("GET /v1/projects/:id/issues filters, search, sort and pages", () => {
+  const list = async (query: string) => {
+    const res = await request(app)
+      .get(`/v1/projects/${project.id}/issues?${query}`)
+      .set(auth(viewerToken));
+    return {
+      status: res.status,
+      body: res.body as ListBody,
+      code: res.status >= 400 ? errorOf(res).code : undefined,
+    };
+  };
+
+  it("filters by level and by release", async () => {
+    const warning = await addIssue(project.id, "slow search", 1);
+    await db.getRepository(Issue).update({ id: warning.id }, { level: "warning" });
+    const old = await addIssue(project.id, "old bug", 2);
+    await addIssue(project.id, "new bug", 3);
+    await addEvents(old, 1);
+    await db.getRepository(ErrorEvent).update({ issueId: old.id }, { release: "1.4.1" });
+
+    expect((await list("level=warning")).body.issues.map((i) => i.title)).toEqual(["slow search"]);
+    expect((await list("release=1.4.1")).body.issues.map((i) => i.title)).toEqual(["old bug"]);
+    expect((await list("level=fatal")).status).toBe(400);
+  });
+
+  it("searches title, type and culprit, with wildcards taken literally", async () => {
+    await addIssue(project.id, "Coupon 100% off failed", 1);
+    await addIssue(project.id, "Coupon 100 off failed", 2);
+    await addIssue(project.id, "Payment timed out", 3);
+
+    expect((await list("q=coupon")).body.issues).toHaveLength(2);
+    expect((await list(`q=${encodeURIComponent("100%")}`)).body.issues.map((i) => i.title)).toEqual(
+      ["Coupon 100% off failed"],
+    );
+    expect((await list("q=checkout.ts")).body.issues).toHaveLength(3);
+    expect((await list("q=")).body.issues).toHaveLength(3);
+    expect((await list(`q=${"x".repeat(101)}`)).status).toBe(400);
+  });
+
+  it("sorts by event count and by first seen", async () => {
+    const few = await addIssue(project.id, "few", 1);
+    const many = await addIssue(project.id, "many", 2);
+    await db.getRepository(Issue).update({ id: few.id }, { eventCount: 2 });
+    await db.getRepository(Issue).update({ id: many.id }, { eventCount: 50 });
+
+    expect((await list("sort=events")).body.issues.map((i) => i.title)).toEqual(["many", "few"]);
+    expect((await list("sort=first_seen")).body.issues.map((i) => i.title)).toEqual([
+      "few",
+      "many",
+    ]);
+  });
+
+  it("pages with a cursor without skipping or repeating, even on ties", async () => {
+    const same = hoursAgo(1);
+    for (let index = 0; index < 7; index++) {
+      const issue = await addIssue(project.id, `issue ${index}`, 1);
+      await db.getRepository(Issue).update({ id: issue.id }, { lastSeen: same, eventCount: 3 });
+    }
+
+    for (const sort of ["last_seen", "events"]) {
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      let pages = 0;
+      do {
+        const query: string = `sort=${sort}&limit=3${cursor ? `&cursor=${cursor}` : ""}`;
+        const { body } = await list(query);
+        seen.push(...body.issues.map((issue) => issue.id));
+        cursor = body.nextCursor;
+        pages++;
+      } while (cursor && pages < 10);
+      expect(pages, sort).toBe(3);
+      expect(new Set(seen).size, sort).toBe(7);
+    }
+  });
+
+  it("rejects a bad cursor or one from another sort", async () => {
+    await addIssue(project.id, "a", 1);
+    await addIssue(project.id, "b", 2);
+    const first = await list("limit=1");
+    expect(first.body.nextCursor).toBeTruthy();
+
+    const wrongSort = await list(`sort=events&cursor=${first.body.nextCursor ?? ""}`);
+    expect(wrongSort.status).toBe(400);
+    expect(wrongSort.code).toBe("INVALID_CURSOR");
+    expect((await list("cursor=garbage")).code).toBe("INVALID_CURSOR");
+  });
+
+  it("adds a 14-day trend to each issue, today last", async () => {
+    const issue = await addIssue(project.id, "trending", 1);
+    await addEvents(issue, 3);
+    const old = { projectId: project.id, issueId: issue.id, level: "error", message: "old" };
+    await db.getRepository(ErrorEvent).insert([
+      { ...old, eventId: randomUUID(), occurredAt: hoursAgo(24 * 3 + 2) },
+      { ...old, eventId: randomUUID(), occurredAt: hoursAgo(24 * 20) },
+    ]);
+
+    const [row] = (await list("")).body.issues;
+    expect(row?.trend).toHaveLength(14);
+    expect(row?.trend[13]).toBe(3);
+    expect(row?.trend[10]).toBe(1);
+    expect(row?.trend.reduce((sum, count) => sum + count, 0)).toBe(4);
+  });
+});

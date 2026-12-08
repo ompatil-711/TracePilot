@@ -11,7 +11,7 @@ export function issuesRouter(db: DataSource): Router {
   router.get("/", async (req, res) => {
     const { project } = projectAccessOf(req);
     const query = validate(issueListQuery, req.query);
-    res.json({ issues: await listIssues(db, project.id, query) });
+    res.json(await listIssues(db, project.id, query));
   });
 
   router.get("/:issueId", async (req, res) => {

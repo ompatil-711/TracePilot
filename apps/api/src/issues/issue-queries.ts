@@ -1,8 +1,18 @@
+import { EVENT_LEVELS } from "@tracepilot/shared";
 import type { DataSource } from "typeorm";
 import { z } from "zod";
 import { ErrorEvent, type StoredFrame } from "../db/entities/event.js";
 import { ISSUE_STATUSES, Issue } from "../db/entities/issue.js";
 import { notFound } from "../http/errors.js";
+import {
+  buildTrends,
+  decodeCursor,
+  encodeCursor,
+  escapeLike,
+  ISSUE_SORTS,
+  trendWindowStart,
+  type IssueSort,
+} from "./issue-list.js";
 
 export const MAX_ISSUES = 50;
 export const RECENT_EVENTS = 10;
@@ -10,6 +20,16 @@ export const RECENT_EVENTS = 10;
 export const issueListQuery = z
   .object({
     status: z.enum([...ISSUE_STATUSES, "all"]).default("all"),
+    level: z.enum(EVENT_LEVELS).optional(),
+    release: z.string().trim().min(1).max(100).optional(),
+    q: z
+      .string()
+      .trim()
+      .max(100)
+      .optional()
+      .transform((value) => value || undefined),
+    sort: z.enum(ISSUE_SORTS).default("last_seen"),
+    cursor: z.string().min(1).max(300).optional(),
     limit: z.coerce.number().int().min(1).max(MAX_ISSUES).default(MAX_ISSUES),
   })
   .strict();
@@ -59,13 +79,114 @@ export function toEventSummary(event: ErrorEvent) {
   };
 }
 
-export async function listIssues(db: DataSource, projectId: string, query: IssueListQuery) {
-  const issues = await db.getRepository(Issue).find({
-    where: query.status === "all" ? { projectId } : { projectId, status: query.status },
-    order: { lastSeen: "DESC", id: "ASC" },
-    take: query.limit,
-  });
-  return issues.map(toIssueView);
+const SORT_PROPERTY: Record<IssueSort, string> = {
+  last_seen: "i.lastSeen",
+  first_seen: "i.firstSeen",
+  events: "i.eventCount",
+};
+
+const SORT_COLUMN: Record<IssueSort, string> = {
+  last_seen: "i.last_seen",
+  first_seen: "i.first_seen",
+  events: "i.event_count",
+};
+
+function sortValueSql(sort: IssueSort): string {
+  const column = SORT_COLUMN[sort];
+  return sort === "events"
+    ? `${column}::text`
+    : `(extract(epoch from ${column}) * 1000000)::bigint::text`;
+}
+
+function cursorValueSql(sort: IssueSort): string {
+  return sort === "events"
+    ? "CAST(:cursorValue AS integer)"
+    : "(timestamptz 'epoch' + CAST(:cursorValue AS bigint) * interval '1 microsecond')";
+}
+
+async function loadTrends(
+  db: DataSource,
+  projectId: string,
+  issueIds: string[],
+  now: Date,
+): Promise<Map<string, number[]>> {
+  if (issueIds.length === 0) return new Map();
+  const rows: { issue_id: string; age: number; count: number }[] = await db.query(
+    `SELECT issue_id,
+            floor(extract(epoch from ($3::timestamptz - occurred_at)) / 86400)::int AS age,
+            count(*)::int AS count
+       FROM events
+      WHERE project_id = $1
+        AND issue_id = ANY($2::uuid[])
+        AND occurred_at > $4::timestamptz
+        AND occurred_at <= $3::timestamptz
+      GROUP BY issue_id, age`,
+    [projectId, issueIds, now.toISOString(), trendWindowStart(now).toISOString()],
+  );
+  return buildTrends(
+    issueIds,
+    rows.map((row) => ({ issueId: row.issue_id, age: row.age, count: row.count })),
+  );
+}
+
+export async function listIssues(
+  db: DataSource,
+  projectId: string,
+  query: IssueListQuery,
+  now = new Date(),
+) {
+  const column = SORT_COLUMN[query.sort];
+  const builder = db
+    .getRepository(Issue)
+    .createQueryBuilder("i")
+    .addSelect(sortValueSql(query.sort), "sort_value")
+    .where("i.project_id = :projectId", { projectId })
+    .orderBy(SORT_PROPERTY[query.sort], "DESC")
+    .addOrderBy("i.id", "ASC")
+    .limit(query.limit + 1);
+
+  if (query.status !== "all") builder.andWhere("i.status = :status", { status: query.status });
+  if (query.level) builder.andWhere("i.level = :level", { level: query.level });
+  if (query.release) {
+    builder.andWhere(
+      `EXISTS (SELECT 1 FROM events e
+                WHERE e.issue_id = i.id AND e.project_id = i.project_id AND e.release = :release)`,
+      { release: query.release },
+    );
+  }
+  if (query.q) {
+    builder.andWhere("(i.title ILIKE :q OR i.type ILIKE :q OR i.culprit ILIKE :q)", {
+      q: `%${escapeLike(query.q)}%`,
+    });
+  }
+  if (query.cursor) {
+    const cursor = decodeCursor(query.cursor, query.sort);
+    const value = cursorValueSql(query.sort);
+    builder.andWhere(`(${column} < ${value} OR (${column} = ${value} AND i.id > :cursorId))`, {
+      cursorValue: cursor.value,
+      cursorId: cursor.id,
+    });
+  }
+
+  const { entities, raw } = await builder.getRawAndEntities<{ sort_value: string }>();
+  const page = entities.slice(0, query.limit);
+  const last = page.at(-1);
+  const lastValue = raw[page.length - 1]?.sort_value;
+  const nextCursor =
+    entities.length > query.limit && last && lastValue
+      ? encodeCursor({ sort: query.sort, value: lastValue, id: last.id })
+      : null;
+
+  const trends = await loadTrends(
+    db,
+    projectId,
+    page.map((issue) => issue.id),
+    now,
+  );
+  return {
+    issues: page.map((issue) => ({ ...toIssueView(issue), trend: trends.get(issue.id) ?? [] })),
+    nextCursor,
+  };
 }
 
 export async function getIssueDetail(db: DataSource, projectId: string, issueId: string) {

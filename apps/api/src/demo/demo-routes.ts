@@ -138,7 +138,7 @@ export function demoRouter({
 
   router.get("/issues", requireDemo, async (req, res) => {
     const query = validate(issueListQuery, req.query);
-    res.json({ issues: await listIssues(db, demoOf(req).projectId, query) });
+    res.json(await listIssues(db, demoOf(req).projectId, query));
   });
 
   router.get("/issues/:issueId", requireDemo, async (req, res) => {

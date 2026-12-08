@@ -17,8 +17,10 @@ import {
 } from "../worker/maintenance.js";
 import { processEvent } from "../worker/process-event.js";
 import { DEMO_SLUG, ensureDemoProject, rotateDemoKey } from "./demo-project.js";
-import { resetDemo, SEED_PLAN } from "./demo-reset.js";
+import { CURRENT_RELEASE, OLD_RELEASE, resetDemo, SEED_PLAN } from "./demo-reset.js";
 
+const DAY = 24 * 60 * 60 * 1000;
+const SEED_TIMEOUT = { timeout: 30_000 };
 let db: DataSource;
 let projectId: string;
 const SEED_EVENTS = SEED_PLAN.reduce((sum, plan) => sum + plan.count, 0);
@@ -56,20 +58,39 @@ describe("demo project", () => {
   });
 });
 
-describe("resetDemo", () => {
+describe("resetDemo", SEED_TIMEOUT, () => {
   it("seeds a lived-in project through the real SDK and pipeline", async () => {
     const now = new Date("2026-12-06T12:00:00Z");
     const result = await resetDemo(db, projectId, now);
     expect(result).toEqual({ issues: SEED_PLAN.length, events: SEED_EVENTS });
 
     const issues = await db.getRepository(Issue).find({ order: { eventCount: "DESC" } });
-    expect(issues.map((issue) => [issue.type, issue.eventCount, issue.status])).toEqual([
-      ["TypeError", 40, "open"],
-      ["PaymentTimeoutError", 12, "open"],
-      ["LoginError", 6, "resolved"],
-    ]);
+    expect(issues).toHaveLength(18);
+    expect(issues[0]).toMatchObject({ type: "TypeError", eventCount: 40, status: "open" });
     expect(issues[0]?.firstSeen.toISOString()).toBe("2026-11-29T12:00:00.000Z");
-    expect(JSON.stringify(await db.getRepository(ErrorEvent).find())).not.toContain("hunter2");
+
+    const byType = (type: string) => issues.find((issue) => issue.type === type);
+    expect(byType("LoginError")).toMatchObject({ status: "resolved", eventCount: 6 });
+    expect(byType("SyntaxError")?.resolutionNote).toMatch(/webhook body/);
+    expect(byType("ImageResizeWarning")).toMatchObject({ status: "ignored", level: "warning" });
+    expect(byType("OrderLockError")).toMatchObject({
+      status: "open",
+      reopenedCount: 1,
+      resolvedAt: null,
+    });
+    expect(byType("Message")).toMatchObject({ level: "info" });
+    expect(new Set(issues.map((issue) => issue.status))).toEqual(
+      new Set(["open", "resolved", "ignored"]),
+    );
+
+    const events = await db.getRepository(ErrorEvent).find();
+    expect(new Set(events.map((event) => event.release))).toEqual(
+      new Set([OLD_RELEASE, CURRENT_RELEASE]),
+    );
+    expect(events.every((event) => now.getTime() - event.occurredAt.getTime() <= 14 * DAY)).toBe(
+      true,
+    );
+    expect(JSON.stringify(events)).not.toContain("hunter2");
   });
 
   it("removes visitor data and gives the same result every night", async () => {
@@ -108,7 +129,7 @@ describe("resetDemo", () => {
   });
 });
 
-describe("maintenance", () => {
+describe("maintenance", SEED_TIMEOUT, () => {
   it("runs the demo reset job", async () => {
     await runMaintenanceJob(db, silentLogger, DEMO_RESET_JOB);
     expect(await db.getRepository(Issue).countBy({ projectId })).toBe(SEED_PLAN.length);
