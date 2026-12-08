@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ApiKey } from "../db/entities/api-key.js";
 import { DemoSession } from "../db/entities/demo-session.js";
 import { ErrorEvent } from "../db/entities/event.js";
+import { IssueNote } from "../db/entities/issue-note.js";
 import { Issue } from "../db/entities/issue.js";
 import { Project } from "../db/entities/project.js";
 import { createRedis } from "../queue/redis.js";
@@ -72,6 +73,7 @@ describe("resetDemo", SEED_TIMEOUT, () => {
     const byType = (type: string) => issues.find((issue) => issue.type === type);
     expect(byType("LoginError")).toMatchObject({ status: "resolved", eventCount: 6 });
     expect(byType("SyntaxError")?.resolutionNote).toMatch(/webhook body/);
+    expect(await db.getRepository(IssueNote).countBy({ projectId, kind: "resolution" })).toBe(4);
     expect(byType("ImageResizeWarning")).toMatchObject({ status: "ignored", level: "warning" });
     expect(byType("OrderLockError")).toMatchObject({
       status: "open",

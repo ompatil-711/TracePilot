@@ -21,6 +21,7 @@ export interface StoredFrame {
 @Entity("events")
 @Unique("events_project_id_event_id_key", ["projectId", "eventId"])
 @Index("events_issue_id_occurred_at_idx", ["issueId", "occurredAt"])
+@Index("events_project_id_occurred_at_idx", ["projectId", "occurredAt"])
 export class ErrorEvent {
   @PrimaryGeneratedColumn("uuid")
   id!: string;

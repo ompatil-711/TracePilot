@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import request from "supertest";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { AuditLog } from "../db/entities/audit-log.js";
 import { ErrorEvent } from "../db/entities/event.js";
+import { IssueNote } from "../db/entities/issue-note.js";
 import { Issue, type IssueStatus } from "../db/entities/issue.js";
 import { ProjectMember } from "../db/entities/project-member.js";
 import { Project } from "../db/entities/project.js";
@@ -19,6 +21,8 @@ interface IssueView {
 
 interface DetailBody {
   issue: IssueView;
+  timeline: number[];
+  releases: string[];
   latestEvent: { message: string; stack: { file: string }[]; tags: Record<string, string> } | null;
   recentEvents: { id: string; occurredAt: string }[];
 }
@@ -301,5 +305,214 @@ describe("GET /v1/projects/:id/issues filters, search, sort and pages", () => {
     expect(row?.trend[13]).toBe(3);
     expect(row?.trend[10]).toBe(1);
     expect(row?.trend.reduce((sum, count) => sum + count, 0)).toBe(4);
+  });
+});
+
+describe("issue detail timeline and releases", () => {
+  it("returns a 14-day timeline and the releases it was seen in, newest first", async () => {
+    const issue = await addIssue(project.id, "timeline", 1);
+    await addEvents(issue, 2);
+    const base = { projectId: project.id, issueId: issue.id, level: "error", message: "x" };
+    await db.getRepository(ErrorEvent).insert([
+      { ...base, eventId: randomUUID(), occurredAt: hoursAgo(24 * 5), release: "1.4.1" },
+      { ...base, eventId: randomUUID(), occurredAt: hoursAgo(3), release: "1.4.2" },
+    ]);
+
+    const res = await request(app)
+      .get(`/v1/projects/${project.id}/issues/${issue.id}`)
+      .set(auth(viewerToken));
+    const body = res.body as DetailBody;
+    expect(body.timeline).toHaveLength(14);
+    expect(body.timeline[13]).toBe(3);
+    expect(body.timeline[8]).toBe(1);
+    expect(body.releases).toEqual(["1.4.2", "1.4.1"]);
+  });
+});
+
+interface StatsBody {
+  daily: { error: number; warning: number; info: number }[];
+  totals: Record<string, number>;
+  releases: { release: string; events: number; lastSeen: string }[];
+}
+
+describe("GET /v1/projects/:id/stats", () => {
+  it("counts events per day by level, issue totals and releases", async () => {
+    const open = await addIssue(project.id, "open", 1);
+    await addIssue(project.id, "done", 30 * 24, "resolved");
+    await addIssue(project.id, "muted", 2, "ignored");
+    const base = { projectId: project.id, issueId: open.id, message: "x" };
+    await db.getRepository(ErrorEvent).insert([
+      { ...base, eventId: randomUUID(), level: "error", occurredAt: hoursAgo(1), release: "2.0.0" },
+      { ...base, eventId: randomUUID(), level: "error", occurredAt: hoursAgo(2), release: "2.0.0" },
+      { ...base, eventId: randomUUID(), level: "warning", occurredAt: hoursAgo(26) },
+      { ...base, eventId: randomUUID(), level: "info", occurredAt: hoursAgo(24 * 6 + 1) },
+      {
+        ...base,
+        eventId: randomUUID(),
+        level: "error",
+        occurredAt: hoursAgo(24 * 9),
+        release: "1.0.0",
+      },
+    ]);
+    await addIssue(otherProject.id, "not mine", 1);
+
+    const res = await request(app).get(`/v1/projects/${project.id}/stats`).set(auth(viewerToken));
+    expect(res.status).toBe(200);
+    const body = res.body as StatsBody;
+    expect(body.daily).toHaveLength(7);
+    expect(body.daily[6]).toEqual({ error: 2, warning: 0, info: 0 });
+    expect(body.daily[5]).toEqual({ error: 0, warning: 1, info: 0 });
+    expect(body.daily[0]).toEqual({ error: 0, warning: 0, info: 1 });
+    expect(body.totals).toEqual({
+      openIssues: 1,
+      resolvedIssues: 1,
+      ignoredIssues: 1,
+      newIssues7d: 2,
+      events24h: 2,
+      events7d: 4,
+    });
+    expect(body.releases.map((r) => [r.release, r.events])).toEqual([
+      ["2.0.0", 2],
+      ["1.0.0", 1],
+    ]);
+  });
+
+  it("returns zeros for an empty project", async () => {
+    const res = await request(app).get(`/v1/projects/${project.id}/stats`).set(auth(ownerToken));
+    const body = res.body as StatsBody;
+    expect(body.daily.every((day) => day.error + day.warning + day.info === 0)).toBe(true);
+    expect(body.totals.events7d).toBe(0);
+    expect(body.releases).toEqual([]);
+  });
+
+  it("denies non-members and anonymous callers", async () => {
+    const stranger = await request(app)
+      .get(`/v1/projects/${project.id}/stats`)
+      .set(auth(strangerToken));
+    expect(stranger.status).toBe(404);
+    expect((await request(app).get(`/v1/projects/${project.id}/stats`)).status).toBe(401);
+  });
+});
+
+interface NoteView {
+  id: string;
+  kind: string;
+  body: string;
+  author: string;
+  mine: boolean;
+}
+
+describe("issue status changes and notes", () => {
+  const patch = (issueId: string, token: string, body: unknown) =>
+    request(app)
+      .patch(`/v1/projects/${project.id}/issues/${issueId}`)
+      .set(auth(token))
+      .send(body as object);
+  const note = (issueId: string, token: string, body: unknown) =>
+    request(app)
+      .post(`/v1/projects/${project.id}/issues/${issueId}/notes`)
+      .set(auth(token))
+      .send(body as object);
+  const audits = (action: string) => db.getRepository(AuditLog).findBy({ action });
+
+  async function memberToken(): Promise<string> {
+    const member = await createUser(db, { email: "member@example.com", password: PASSWORD });
+    await db
+      .getRepository(ProjectMember)
+      .save({ projectId: project.id, userId: member.id, role: "member" });
+    return loginToken(app, "member@example.com", PASSWORD);
+  }
+
+  it("lets a member resolve with a note, and records it once", async () => {
+    const issue = await addIssue(project.id, "checkout broke", 1);
+    const token = await memberToken();
+
+    const res = await patch(issue.id, token, { status: "resolved", note: "Fixed the coupon read" });
+    expect(res.status).toBe(200);
+    expect(
+      (res.body as { issue: { status: string; resolvedAt: string | null } }).issue,
+    ).toMatchObject({ status: "resolved" });
+    const stored = await db.getRepository(Issue).findOneByOrFail({ id: issue.id });
+    expect(stored.resolvedAt).not.toBeNull();
+    expect(stored.resolutionNote).toBe("Fixed the coupon read");
+    expect(await db.getRepository(IssueNote).findBy({ issueId: issue.id })).toMatchObject([
+      { kind: "resolution", author: "member" },
+    ]);
+    expect(await audits("issue.resolved")).toHaveLength(1);
+
+    expect((await patch(issue.id, token, { status: "resolved" })).status).toBe(200);
+    expect(await audits("issue.resolved")).toHaveLength(1);
+  });
+
+  it("reopens and ignores, and clears the resolve time", async () => {
+    const issue = await addIssue(project.id, "flaky", 1, "resolved");
+    await db.getRepository(Issue).update({ id: issue.id }, { resolvedAt: hoursAgo(1) });
+
+    expect((await patch(issue.id, ownerToken, { status: "open" })).status).toBe(200);
+    const reopened = await db.getRepository(Issue).findOneByOrFail({ id: issue.id });
+    expect(reopened).toMatchObject({ status: "open", resolvedAt: null, reopenedCount: 0 });
+    expect(await audits("issue.reopened")).toHaveLength(1);
+
+    expect((await patch(issue.id, ownerToken, { status: "ignored" })).status).toBe(200);
+    expect(await audits("issue.ignored")).toHaveLength(1);
+  });
+
+  it("stops viewers, strangers and anonymous callers from changing anything", async () => {
+    const issue = await addIssue(project.id, "locked", 1);
+    expect((await patch(issue.id, viewerToken, { status: "resolved" })).status).toBe(403);
+    expect((await note(issue.id, viewerToken, { body: "hi" })).status).toBe(403);
+    expect((await patch(issue.id, strangerToken, { status: "resolved" })).status).toBe(404);
+    expect(
+      (
+        await request(app)
+          .patch(`/v1/projects/${project.id}/issues/${issue.id}`)
+          .send({ status: "resolved" })
+      ).status,
+    ).toBe(401);
+    expect((await db.getRepository(Issue).findOneByOrFail({ id: issue.id })).status).toBe("open");
+  });
+
+  it("never touches an issue from another project", async () => {
+    const foreign = await addIssue(otherProject.id, "theirs", 1);
+    expect((await patch(foreign.id, ownerToken, { status: "resolved" })).status).toBe(404);
+    expect((await note(foreign.id, ownerToken, { body: "hi" })).status).toBe(404);
+    expect((await db.getRepository(Issue).findOneByOrFail({ id: foreign.id })).status).toBe("open");
+  });
+
+  it("validates status and note bodies", async () => {
+    const issue = await addIssue(project.id, "strict", 1);
+    for (const body of [
+      { status: "deleted" },
+      { status: "resolved", note: "" },
+      { status: "resolved", extra: true },
+      {},
+    ]) {
+      expect((await patch(issue.id, ownerToken, body)).status, JSON.stringify(body)).toBe(400);
+    }
+    for (const body of [{ body: "   " }, { body: "x".repeat(2001) }, { body: "bell\u0007" }, {}]) {
+      expect((await note(issue.id, ownerToken, body)).status, JSON.stringify(body)).toBe(400);
+    }
+  });
+
+  it("adds notes as plain text and shows them in the detail, oldest first", async () => {
+    const issue = await addIssue(project.id, "talk", 1);
+    const first = await note(issue.id, ownerToken, { body: "  <b>looking</b>\nline two  " });
+    expect(first.status).toBe(201);
+    expect((first.body as { note: NoteView }).note).toMatchObject({
+      body: "<b>looking</b>\nline two",
+      mine: true,
+      kind: "comment",
+    });
+    await note(issue.id, ownerToken, { body: "second" });
+    expect(await audits("issue.note_added")).toHaveLength(2);
+
+    const asViewer = await request(app)
+      .get(`/v1/projects/${project.id}/issues/${issue.id}`)
+      .set(auth(viewerToken));
+    const notes = (asViewer.body as { notes: NoteView[] }).notes;
+    expect(notes.map((n) => [n.body, n.mine])).toEqual([
+      ["<b>looking</b>\nline two", false],
+      ["second", false],
+    ]);
   });
 });

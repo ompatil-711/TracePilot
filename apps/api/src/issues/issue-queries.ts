@@ -2,6 +2,7 @@ import { EVENT_LEVELS } from "@tracepilot/shared";
 import type { DataSource } from "typeorm";
 import { z } from "zod";
 import { ErrorEvent, type StoredFrame } from "../db/entities/event.js";
+import { IssueNote } from "../db/entities/issue-note.js";
 import { ISSUE_STATUSES, Issue } from "../db/entities/issue.js";
 import { notFound } from "../http/errors.js";
 import {
@@ -16,6 +17,8 @@ import {
 
 export const MAX_ISSUES = 50;
 export const RECENT_EVENTS = 10;
+export const ISSUE_RELEASE_LIMIT = 10;
+export const NOTES_SHOWN = 100;
 
 export const issueListQuery = z
   .object({
@@ -104,7 +107,7 @@ function cursorValueSql(sort: IssueSort): string {
     : "(timestamptz 'epoch' + CAST(:cursorValue AS bigint) * interval '1 microsecond')";
 }
 
-async function loadTrends(
+export async function loadTrends(
   db: DataSource,
   projectId: string,
   issueIds: string[],
@@ -189,7 +192,13 @@ export async function listIssues(
   };
 }
 
-export async function getIssueDetail(db: DataSource, projectId: string, issueId: string) {
+export async function getIssueDetail(
+  db: DataSource,
+  projectId: string,
+  issueId: string,
+  options: { now?: Date; viewerId?: string } = {},
+) {
+  const now = options.now ?? new Date();
   const issue = await db.getRepository(Issue).findOneBy({ id: issueId, projectId });
   if (!issue) throw notFound("Issue not found");
   const events = await db.getRepository(ErrorEvent).find({
@@ -198,9 +207,43 @@ export async function getIssueDetail(db: DataSource, projectId: string, issueId:
     take: RECENT_EVENTS,
   });
   const [latest] = events;
+  const timeline = await loadTrends(db, projectId, [issue.id], now);
+  const releaseRows: { release: string }[] = await db.query(
+    `SELECT release FROM events
+      WHERE issue_id = $1 AND project_id = $2 AND release IS NOT NULL
+      GROUP BY release
+      ORDER BY max(occurred_at) DESC
+      LIMIT $3`,
+    [issue.id, projectId, ISSUE_RELEASE_LIMIT],
+  );
   return {
     issue: toIssueView(issue),
+    timeline: timeline.get(issue.id) ?? [],
+    releases: releaseRows.map((row) => row.release),
+    notes: (await listNotes(db, projectId, issue.id)).map((note) =>
+      toNoteView(note, options.viewerId),
+    ),
     latestEvent: latest ? toEventView(latest) : null,
     recentEvents: events.map(toEventSummary),
   };
+}
+
+export function toNoteView(note: IssueNote, viewerId?: string) {
+  return {
+    id: note.id,
+    kind: note.kind,
+    body: note.body,
+    author: note.author,
+    mine: viewerId !== undefined && note.userId === viewerId,
+    createdAt: note.createdAt.toISOString(),
+  };
+}
+
+export async function listNotes(db: DataSource, projectId: string, issueId: string) {
+  const newest = await db.getRepository(IssueNote).find({
+    where: { projectId, issueId },
+    order: { createdAt: "DESC", id: "DESC" },
+    take: NOTES_SHOWN,
+  });
+  return newest.reverse();
 }

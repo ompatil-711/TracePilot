@@ -5,17 +5,27 @@ import type { DataSource } from "typeorm";
 import { z } from "zod";
 import { hashIp, randomToken, sha256Hex } from "../auth/crypto.js";
 import { DemoSession } from "../db/entities/demo-session.js";
+import { IssueNote } from "../db/entities/issue-note.js";
 import { AppError, notFound } from "../http/errors.js";
 import { createLimiter } from "../http/rate-limits.js";
 import { validate } from "../http/validate.js";
 import { utcDay } from "../ingest/counters.js";
 import {
+  addNote,
+  changeStatus,
+  DEMO_NOTE_MAX_LENGTH,
+  noteSchema,
+  statusChangeSchema,
+} from "../issues/issue-actions.js";
+import {
   getIssueDetail,
   issueListQuery,
   issueParams,
   listIssues,
+  toNoteView,
 } from "../issues/issue-queries.js";
 import { INGEST_LIMITS } from "../ingest/limits.js";
+import { projectStats } from "../issues/stats.js";
 import { findScenario, publicScenario, SCENARIOS } from "./scenarios.js";
 import { DEMO_COOKIE, demoOf, requireDemoSession } from "./demo-session.js";
 
@@ -23,6 +33,8 @@ export interface DemoLimits {
   sessionsPerIpPerHour: number;
   triggersPerSession: number;
   triggerWindowMs: number;
+  actionsPerSession: number;
+  notesInDemo: number;
   sessionMinutes: number;
   eventsPerDay: number;
 }
@@ -31,6 +43,8 @@ export const DEFAULT_DEMO_LIMITS: DemoLimits = {
   sessionsPerIpPerHour: 5,
   triggersPerSession: 10,
   triggerWindowMs: 10 * 60 * 1000,
+  actionsPerSession: 20,
+  notesInDemo: 300,
   sessionMinutes: 60,
   eventsPerDay: INGEST_LIMITS.demo.perDay,
 };
@@ -71,6 +85,17 @@ async function useTrigger(redis: Redis, sessionId: string, limits: DemoLimits): 
   return typeof total === "number" && total <= limits.triggersPerSession;
 }
 
+async function useAction(redis: Redis, sessionId: string, limits: DemoLimits): Promise<boolean> {
+  const bucket = `tracepilot:demo-actions:${sessionId}:${Math.floor(Date.now() / limits.triggerWindowMs)}`;
+  const results = await redis
+    .multi()
+    .incr(bucket)
+    .pexpire(bucket, limits.triggerWindowMs * 2)
+    .exec();
+  const total = results?.[0]?.[1];
+  return typeof total === "number" && total <= limits.actionsPerSession;
+}
+
 async function demoEventsToday(db: DataSource, projectId: string): Promise<number> {
   const rows: { count: number }[] = await db.query(
     "SELECT count FROM usage_counters WHERE scope = $1 AND kind = 'events' AND day = $2",
@@ -97,6 +122,29 @@ export function demoRouter({
   };
   const requireDemo = requireDemoSession(db, () => runtime()?.projectId);
   const sessionLimit: RequestHandler = createLimiter(60 * 60 * 1000, limits.sessionsPerIpPerHour);
+  const statusBody = statusChangeSchema(DEMO_NOTE_MAX_LENGTH);
+  const noteBody = noteSchema(DEMO_NOTE_MAX_LENGTH);
+  const actionLimit: RequestHandler = async (req, res, next) => {
+    if (!(await useAction(redis, demoOf(req).sessionId, limits))) {
+      res.setHeader("Retry-After", Math.ceil(limits.triggerWindowMs / 1000));
+      throw new AppError(429, "RATE_LIMITED", "Too many changes; wait a few minutes");
+    }
+    next();
+  };
+  const demoActor = (ip: string | undefined) => ({
+    kind: "demo" as const,
+    ipHash: hashIp(ipKey, ip),
+  });
+
+  const ensureNoteRoom = async (projectId: string) => {
+    if ((await db.getRepository(IssueNote).countBy({ projectId })) >= limits.notesInDemo) {
+      throw new AppError(
+        429,
+        "DEMO_NOTES_FULL",
+        "The demo has enough notes for today; they are cleared every night",
+      );
+    }
+  };
 
   router.use((_req, _res, next) => {
     if (!enabled) throw new AppError(503, "DEMO_OFF", "The demo is switched off right now");
@@ -136,6 +184,10 @@ export function demoRouter({
     res.json({ scenarios: SCENARIOS.map(publicScenario) });
   });
 
+  router.get("/stats", requireDemo, async (req, res) => {
+    res.json(await projectStats(db, demoOf(req).projectId));
+  });
+
   router.get("/issues", requireDemo, async (req, res) => {
     const query = validate(issueListQuery, req.query);
     res.json(await listIssues(db, demoOf(req).projectId, query));
@@ -144,6 +196,24 @@ export function demoRouter({
   router.get("/issues/:issueId", requireDemo, async (req, res) => {
     const { issueId } = validate(issueParams, req.params);
     res.json(await getIssueDetail(db, demoOf(req).projectId, issueId));
+  });
+
+  router.patch("/issues/:issueId", requireDemo, actionLimit, async (req, res) => {
+    const { issueId } = validate(issueParams, req.params);
+    const change = validate(statusBody, req.body);
+    const { projectId } = demoOf(req);
+    if (change.note) await ensureNoteRoom(projectId);
+    const result = await changeStatus(db, projectId, issueId, demoActor(req.ip), change);
+    res.json({ issue: result.issue });
+  });
+
+  router.post("/issues/:issueId/notes", requireDemo, actionLimit, async (req, res) => {
+    const { issueId } = validate(issueParams, req.params);
+    const { body } = validate(noteBody, req.body);
+    const { projectId } = demoOf(req);
+    await ensureNoteRoom(projectId);
+    const note = await addNote(db, projectId, issueId, demoActor(req.ip), body);
+    res.status(201).json({ note: toNoteView(note) });
   });
 
   router.post("/scenarios/:id/trigger", requireDemo, async (req, res) => {

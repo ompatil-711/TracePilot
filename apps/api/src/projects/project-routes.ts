@@ -10,6 +10,7 @@ import { User } from "../db/entities/user.js";
 import { conflict } from "../http/errors.js";
 import { validate } from "../http/validate.js";
 import { issuesRouter } from "../issues/issue-routes.js";
+import { projectStats } from "../issues/stats.js";
 import { keysRouter } from "../keys/key-routes.js";
 import { projectAccessOf, requireProjectRole } from "./access.js";
 
@@ -100,6 +101,11 @@ export function projectsRouter(db: DataSource, requireAuth: RequestHandler): Rou
   router.get("/:id", requireProjectRole(db, "viewer"), (req, res) => {
     const { project, role } = projectAccessOf(req);
     res.json({ project: toProjectView(project, role) });
+  });
+
+  router.get("/:id/stats", requireProjectRole(db, "viewer"), async (req, res) => {
+    const { project } = projectAccessOf(req);
+    res.json(await projectStats(db, project.id));
   });
 
   router.patch("/:id", requireProjectRole(db, "owner"), async (req, res) => {

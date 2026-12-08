@@ -5,6 +5,7 @@ import request from "supertest";
 import { TracePilotClient } from "tracepilot-node";
 import type { DataSource } from "typeorm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { AuditLog } from "../db/entities/audit-log.js";
 import { ErrorEvent } from "../db/entities/event.js";
 import { Issue } from "../db/entities/issue.js";
 import { Project } from "../db/entities/project.js";
@@ -30,6 +31,8 @@ const LIMITS: DemoLimits = {
   sessionsPerIpPerHour: 3,
   triggersPerSession: 3,
   triggerWindowMs: 10 * 60 * 1000,
+  actionsPerSession: 4,
+  notesInDemo: 3,
   sessionMinutes: 60,
   eventsPerDay: 60,
 };
@@ -288,6 +291,147 @@ describe("demo issues", () => {
     const list = await agent.get("/v1/demo/issues");
     expect((list.body as { issues: unknown[] }).issues).toEqual([]);
     expect((await agent.get(`/v1/demo/issues/${foreign.id}`)).status).toBe(404);
+  });
+});
+
+describe("demo stats", () => {
+  it("needs a demo session", async () => {
+    expect((await request(server).get("/v1/demo/stats")).status).toBe(401);
+  });
+
+  it("shows only the numbers of the demo project", async () => {
+    const owner = await createUser(db, { email: "owner@example.com", password: OWNER_PASSWORD });
+    const other = await db
+      .getRepository(Project)
+      .save({ name: "Private", slug: "private", kind: "owner", createdById: owner.id });
+    await db.getRepository(Issue).save({
+      projectId: other.id,
+      fingerprint: "f".repeat(64),
+      title: "private issue",
+      type: "Error",
+      culprit: null,
+      level: "error",
+      firstSeen: new Date(),
+      lastSeen: new Date(),
+      eventCount: 1,
+    });
+
+    const { agent } = await startSession();
+    await agent.post("/v1/demo/scenarios/break-checkout/trigger");
+    await processQueued();
+
+    const res = await agent.get("/v1/demo/stats");
+    expect(res.status).toBe(200);
+    const body = res.body as { totals: { openIssues: number; events24h: number } };
+    expect(body.totals).toMatchObject({ openIssues: 1, events24h: 1 });
+  });
+});
+
+describe("demo issue actions", () => {
+  async function demoIssue(): Promise<Issue> {
+    return db.getRepository(Issue).save({
+      projectId,
+      fingerprint: "d".repeat(64),
+      title: "demo checkout bug",
+      type: "TypeError",
+      culprit: null,
+      level: "error",
+      firstSeen: new Date(),
+      lastSeen: new Date(),
+      eventCount: 1,
+    });
+  }
+
+  it("needs a demo session", async () => {
+    const issue = await demoIssue();
+    expect(
+      (await request(server).patch(`/v1/demo/issues/${issue.id}`).send({ status: "resolved" }))
+        .status,
+    ).toBe(401);
+    expect(
+      (await request(server).post(`/v1/demo/issues/${issue.id}/notes`).send({ body: "hi" })).status,
+    ).toBe(401);
+  });
+
+  it("lets a visitor resolve with a note and add a comment", async () => {
+    const issue = await demoIssue();
+    const { agent } = await startSession();
+
+    const resolved = await agent
+      .patch(`/v1/demo/issues/${issue.id}`)
+      .send({ status: "resolved", note: "Looks fixed" });
+    expect(resolved.status).toBe(200);
+    const comment = await agent.post(`/v1/demo/issues/${issue.id}/notes`).send({ body: "Nice" });
+    expect(comment.status).toBe(201);
+    expect((comment.body as { note: { author: string; mine: boolean } }).note).toMatchObject({
+      author: "demo",
+      mine: false,
+    });
+
+    const detail = await agent.get(`/v1/demo/issues/${issue.id}`);
+    const body = detail.body as { issue: { status: string }; notes: { kind: string }[] };
+    expect(body.issue.status).toBe("resolved");
+    expect(body.notes.map((n) => n.kind)).toEqual(["resolution", "comment"]);
+    const audit = await db.getRepository(AuditLog).findOneByOrFail({ action: "issue.resolved" });
+    expect(audit).toMatchObject({ actorId: null, projectId });
+  });
+
+  it("caps note length lower than for members", async () => {
+    const issue = await demoIssue();
+    const { agent } = await startSession();
+    const res = await agent
+      .post(`/v1/demo/issues/${issue.id}/notes`)
+      .send({ body: "x".repeat(501) });
+    expect(res.status).toBe(400);
+  });
+
+  it("limits changes per session", async () => {
+    const issue = await demoIssue();
+    const { agent } = await startSession();
+    for (const status of ["resolved", "open", "ignored", "open"]) {
+      expect((await agent.patch(`/v1/demo/issues/${issue.id}`).send({ status })).status).toBe(200);
+    }
+    const blocked = await agent.patch(`/v1/demo/issues/${issue.id}`).send({ status: "resolved" });
+    expect(blocked.status).toBe(429);
+    expect(errorOf(blocked).code).toBe("RATE_LIMITED");
+  });
+
+  it("stops adding notes once the demo holds enough of them", async () => {
+    const issue = await demoIssue();
+    const { agent } = await startSession();
+    for (let index = 0; index < 3; index++) {
+      const res = await agent.post(`/v1/demo/issues/${issue.id}/notes`).send({ body: `n${index}` });
+      expect(res.status).toBe(201);
+    }
+    const full = await agent.post(`/v1/demo/issues/${issue.id}/notes`).send({ body: "one more" });
+    expect(full.status).toBe(429);
+    expect(errorOf(full).code).toBe("DEMO_NOTES_FULL");
+  });
+
+  it("cannot touch issues outside the demo project", async () => {
+    const owner = await createUser(db, { email: "owner@example.com", password: OWNER_PASSWORD });
+    const other = await db
+      .getRepository(Project)
+      .save({ name: "Private", slug: "private", kind: "owner", createdById: owner.id });
+    const foreign = await db.getRepository(Issue).save({
+      projectId: other.id,
+      fingerprint: "e".repeat(64),
+      title: "private issue",
+      type: "Error",
+      culprit: null,
+      level: "error",
+      firstSeen: new Date(),
+      lastSeen: new Date(),
+      eventCount: 1,
+    });
+    const { agent } = await startSession();
+    expect(
+      (await agent.patch(`/v1/demo/issues/${foreign.id}`).send({ status: "resolved" })).status,
+    ).toBe(404);
+    expect(
+      (await agent.post(`/v1/demo/issues/${foreign.id}/notes`).send({ body: "hi" })).status,
+    ).toBe(404);
+    expect((await db.getRepository(Issue).findOneByOrFail({ id: foreign.id })).status).toBe("open");
   });
 });
 

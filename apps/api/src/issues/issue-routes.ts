@@ -1,12 +1,31 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import type { DataSource } from "typeorm";
+import { authOf } from "../auth/require-auth.js";
+import type { ProjectRole } from "../db/entities/project-member.js";
+import { forbidden } from "../http/errors.js";
 import { validate } from "../http/validate.js";
-import { projectAccessOf, requireProjectRole } from "../projects/access.js";
-import { getIssueDetail, issueListQuery, issueParams, listIssues } from "./issue-queries.js";
+import { hasRole, projectAccessOf, requireProjectRole } from "../projects/access.js";
+import { addNote, changeStatus, noteSchema, statusChangeSchema } from "./issue-actions.js";
+import {
+  getIssueDetail,
+  issueListQuery,
+  issueParams,
+  listIssues,
+  toNoteView,
+} from "./issue-queries.js";
+
+function atLeast(minimum: ProjectRole): RequestHandler {
+  return (req, _res, next) => {
+    if (!hasRole(projectAccessOf(req).role, minimum)) throw forbidden();
+    next();
+  };
+}
 
 export function issuesRouter(db: DataSource): Router {
   const router = Router({ mergeParams: true });
   router.use(requireProjectRole(db, "viewer"));
+  const statusBody = statusChangeSchema();
+  const noteBody = noteSchema();
 
   router.get("/", async (req, res) => {
     const { project } = projectAccessOf(req);
@@ -17,7 +36,25 @@ export function issuesRouter(db: DataSource): Router {
   router.get("/:issueId", async (req, res) => {
     const { project } = projectAccessOf(req);
     const { issueId } = validate(issueParams, req.params);
-    res.json(await getIssueDetail(db, project.id, issueId));
+    res.json(await getIssueDetail(db, project.id, issueId, { viewerId: authOf(req).user.id }));
+  });
+
+  router.patch("/:issueId", atLeast("member"), async (req, res) => {
+    const { project } = projectAccessOf(req);
+    const { issueId } = validate(issueParams, req.params);
+    const change = validate(statusBody, req.body);
+    const actor = { kind: "member" as const, userId: authOf(req).user.id };
+    const result = await changeStatus(db, project.id, issueId, actor, change);
+    res.json({ issue: result.issue });
+  });
+
+  router.post("/:issueId/notes", atLeast("member"), async (req, res) => {
+    const { project } = projectAccessOf(req);
+    const { issueId } = validate(issueParams, req.params);
+    const { body } = validate(noteBody, req.body);
+    const userId = authOf(req).user.id;
+    const note = await addNote(db, project.id, issueId, { kind: "member", userId }, body);
+    res.status(201).json({ note: toNoteView(note, userId) });
   });
 
   return router;

@@ -3,6 +3,7 @@ import { AuditLog } from "./audit-log.js";
 import { DemoSession } from "./demo-session.js";
 import { ErrorEvent } from "./event.js";
 import { Invite } from "./invite.js";
+import { IssueNote } from "./issue-note.js";
 import { Issue } from "./issue.js";
 import { ProjectMember } from "./project-member.js";
 import { Project } from "./project.js";
@@ -17,6 +18,7 @@ export {
   ErrorEvent,
   Invite,
   Issue,
+  IssueNote,
   Project,
   ProjectMember,
   RefreshToken,
@@ -36,4 +38,5 @@ export const entities = [
   Issue,
   ErrorEvent,
   DemoSession,
+  IssueNote,
 ];

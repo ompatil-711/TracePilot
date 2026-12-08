@@ -2,6 +2,7 @@ import type { TraceEvent } from "@tracepilot/shared";
 import { TracePilotClient } from "tracepilot-node";
 import { LessThan, type DataSource } from "typeorm";
 import { DemoSession } from "../db/entities/demo-session.js";
+import { IssueNote } from "../db/entities/issue-note.js";
 import { Issue } from "../db/entities/issue.js";
 import { processEvent } from "../worker/process-event.js";
 import { findScenario, type ScenarioId } from "./scenarios.js";
@@ -136,11 +137,23 @@ export async function resetDemo(
       plan.resolvedDaysAgo === undefined
         ? undefined
         : new Date(now.getTime() - plan.resolvedDaysAgo * DAY);
-    const resolve = (id: string, at: Date) =>
-      issuesRepo.update(
+    const resolve = async (id: string, at: Date) => {
+      await issuesRepo.update(
         { id },
         { status: "resolved", resolvedAt: at, resolutionNote: plan.note ?? null },
       );
+      if (plan.note) {
+        await db.getRepository(IssueNote).insert({
+          projectId,
+          issueId: id,
+          userId: null,
+          author: "member",
+          kind: "resolution",
+          body: plan.note,
+          createdAt: at,
+        });
+      }
+    };
 
     let issueId: string | undefined;
     let resolved = false;
