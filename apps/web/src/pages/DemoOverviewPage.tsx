@@ -8,7 +8,7 @@ import { useNow } from "../lib/use-now";
 
 const NOISIEST = { status: "open", sort: "events", limit: 5 } as const;
 
-function Overview() {
+export function OverviewScreen() {
   const source = useSource();
   const now = useNow(30_000);
   const stats = useQuery({ queryKey: [...source.key, "stats"], queryFn: source.stats });
@@ -55,7 +55,7 @@ export function DemoOverviewPage() {
   return (
     <section className="page py-10 sm:py-14">
       <DemoGate>
-        <Overview />
+        <OverviewScreen />
       </DemoGate>
     </section>
   );

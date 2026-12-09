@@ -1,0 +1,321 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { setAccessToken } from "../lib/api";
+import type { ApiKeyView, IssuePage, Me, Project, ProjectStats } from "../lib/endpoints";
+import { createQueryClient } from "../lib/query-client";
+import { routes } from "../routes";
+
+const PROJECT_ID = "33333333-3333-4333-8333-333333333333";
+const NOW = new Date().toISOString();
+
+function project(role: Project["role"] = "owner"): Project {
+  return {
+    id: PROJECT_ID,
+    name: "Shop API",
+    slug: "shop-api-abc123",
+    kind: "owner",
+    retentionDays: 30,
+    createdAt: NOW,
+    role,
+  };
+}
+
+function me(role: Project["role"] = "owner"): Me {
+  return {
+    user: { id: "u1", email: "dev@example.com", role: "owner", aiAllowed: false, expiresAt: null },
+    projects: [project(role)],
+  };
+}
+
+const STATS: ProjectStats = {
+  generatedAt: NOW,
+  daily: Array.from({ length: 7 }, () => ({ error: 0, warning: 0, info: 0 })),
+  totals: {
+    openIssues: 0,
+    resolvedIssues: 0,
+    ignoredIssues: 0,
+    newIssues7d: 0,
+    events24h: 0,
+    events7d: 0,
+  },
+  releases: [],
+};
+
+const EMPTY: IssuePage = { issues: [], nextCursor: null };
+
+const KEY: ApiKeyView = {
+  id: "44444444-4444-4444-8444-444444444444",
+  name: "production",
+  prefix: "tp_live_abcdef",
+  lastUsedAt: null,
+  revokedAt: null,
+  createdAt: NOW,
+};
+
+interface Call {
+  method: string;
+  path: string;
+  body: unknown;
+  auth: string | null;
+}
+
+type Handler = (call: Call) => Response | undefined;
+
+function serve(handler: Handler) {
+  const calls: Call[] = [];
+  const fetcher = vi.fn((path: string, init?: RequestInit) => {
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    const call: Call = {
+      method: init?.method ?? "GET",
+      path,
+      body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+      auth: headers.Authorization ?? null,
+    };
+    calls.push(call);
+    if (path === "/health" || path === "/ready") {
+      return Promise.resolve(Response.json({ status: "ok" }));
+    }
+    const answer = handler(call);
+    return Promise.resolve(
+      answer ??
+        Response.json({ error: { code: "NOT_FOUND", message: "Not found" } }, { status: 404 }),
+    );
+  });
+  vi.stubGlobal("fetch", fetcher);
+  return calls;
+}
+
+const unauthorized = () =>
+  Response.json({ error: { code: "UNAUTHORIZED", message: "Please log in" } }, { status: 401 });
+
+const session = () =>
+  Response.json({
+    accessToken: "token-1",
+    tokenType: "Bearer",
+    expiresIn: 900,
+    user: me().user,
+  });
+
+function loggedIn(role: Project["role"] = "owner", extra: Handler = () => undefined): Call[] {
+  let keys: ApiKeyView[] = [KEY];
+  return serve((call) => {
+    const answer = extra(call);
+    if (answer) return answer;
+    const base = `/v1/projects/${PROJECT_ID}`;
+    if (call.path === "/v1/auth/refresh") return session();
+    if (call.path === "/v1/me") return Response.json(me(role));
+    if (call.path === "/v1/projects" && call.method === "GET") {
+      return Response.json({ projects: [project(role)] });
+    }
+    if (call.path === base && call.method === "GET")
+      return Response.json({ project: project(role) });
+    if (call.path === base && call.method === "DELETE") return new Response(null, { status: 204 });
+    if (call.path === `${base}/stats`) return Response.json(STATS);
+    if (call.path.startsWith(`${base}/issues`)) return Response.json(EMPTY);
+    if (call.path === `${base}/keys` && call.method === "GET") return Response.json({ keys });
+    if (call.path === `${base}/keys` && call.method === "POST") {
+      const created = { ...KEY, id: "55555555-5555-4555-8555-555555555555", name: "staging" };
+      keys = [created, ...keys];
+      return Response.json({ key: "tp_live_SECRETVALUE", apiKey: created }, { status: 201 });
+    }
+    if (call.path === `${base}/keys/${KEY.id}` && call.method === "DELETE") {
+      keys = keys.map((k) => (k.id === KEY.id ? { ...k, revokedAt: NOW } : k));
+      return new Response(null, { status: 204 });
+    }
+    return undefined;
+  });
+}
+
+function renderAt(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return router;
+}
+
+afterEach(() => {
+  setAccessToken(null);
+  vi.unstubAllGlobals();
+});
+
+describe("account pages", () => {
+  it("sends a visitor without a session to the login page and keeps where they were going", async () => {
+    serve((call) => (call.path === "/v1/auth/refresh" ? unauthorized() : undefined));
+    const router = renderAt(`/app/projects/${PROJECT_ID}/issues`);
+    expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/login");
+    expect(router.state.location.search).toBe(
+      `?next=${encodeURIComponent(`/app/projects/${PROJECT_ID}/issues`)}`,
+    );
+  });
+
+  it("logs in, sends the token, and lands on the projects page", async () => {
+    let signedIn = false;
+    const calls = serve((call) => {
+      if (call.path === "/v1/auth/refresh") return unauthorized();
+      if (call.path === "/v1/auth/login") {
+        signedIn = true;
+        return session();
+      }
+      if (call.path === "/v1/me") return signedIn ? Response.json(me()) : unauthorized();
+      if (call.path === "/v1/projects") return Response.json({ projects: [project()] });
+      return undefined;
+    });
+    const user = userEvent.setup();
+    const router = renderAt("/login?next=//evil.example");
+    await screen.findByRole("heading", { name: "Log in" });
+
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    expect(screen.getByText("Enter your email.")).toBeInTheDocument();
+    expect(calls.some((c) => c.path === "/v1/auth/login")).toBe(false);
+
+    await user.type(screen.getByLabelText("Email"), "dev@example.com");
+    await user.type(screen.getByLabelText("Password"), "correct horse battery");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+
+    expect(await screen.findByRole("heading", { name: "Your projects" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/app");
+    expect(await screen.findByRole("link", { name: "Shop API" })).toHaveAttribute(
+      "href",
+      `/app/projects/${PROJECT_ID}`,
+    );
+    expect(calls.find((c) => c.path === "/v1/auth/login")?.body).toEqual({
+      email: "dev@example.com",
+      password: "correct horse battery",
+    });
+    expect(calls.find((c) => c.path === "/v1/projects")?.auth).toBe("Bearer token-1");
+  });
+
+  it("shows the server's message for a wrong password", async () => {
+    serve((call) => {
+      if (call.path === "/v1/auth/refresh") return unauthorized();
+      if (call.path === "/v1/auth/login") {
+        return Response.json(
+          { error: { code: "INVALID_CREDENTIALS", message: "Email or password is incorrect" } },
+          { status: 401 },
+        );
+      }
+      return undefined;
+    });
+    const user = userEvent.setup();
+    renderAt("/login");
+    await screen.findByRole("heading", { name: "Log in" });
+    await user.type(screen.getByLabelText("Email"), "dev@example.com");
+    await user.type(screen.getByLabelText("Password"), "wrong");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Email or password is incorrect");
+  });
+
+  it("checks the signup form before sending it", async () => {
+    const calls = serve((call) => (call.path === "/v1/auth/refresh" ? unauthorized() : undefined));
+    const user = userEvent.setup();
+    renderAt("/signup");
+    await screen.findByRole("heading", { name: "Create an account" });
+    await user.type(screen.getByLabelText("Password"), "short");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(screen.getByText("Enter your invite code.")).toBeInTheDocument();
+    expect(screen.getByText("Use at least 10 characters.")).toBeInTheDocument();
+    expect(calls.some((c) => c.path === "/v1/auth/signup")).toBe(false);
+  });
+
+  it("shows the project dashboard with an empty state that points to settings", async () => {
+    loggedIn();
+    renderAt(`/app/projects/${PROJECT_ID}/issues`);
+    const nav = await screen.findByRole("navigation", { name: "Shop API" });
+    expect(within(nav).getByRole("link", { name: "Settings" })).toBeInTheDocument();
+    expect(await screen.findByText(/no open issues/i)).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Settings" })).toHaveLength(2);
+    expect(screen.queryByRole("complementary", { name: "Tip" })).not.toBeInTheDocument();
+  });
+
+  it("hides settings from a viewer", async () => {
+    loggedIn("viewer");
+    renderAt(`/app/projects/${PROJECT_ID}/settings`);
+    const nav = await screen.findByRole("navigation", { name: "Shop API" });
+    expect(within(nav).queryByRole("link", { name: "Settings" })).not.toBeInTheDocument();
+    expect(await screen.findByText(/only project owners/i)).toBeInTheDocument();
+  });
+
+  it("creates a key, shows it once with a snippet, then hides it", async () => {
+    const calls = loggedIn();
+    const user = userEvent.setup();
+    renderAt(`/app/projects/${PROJECT_ID}/settings`);
+    await screen.findByRole("heading", { name: "Settings" });
+    await screen.findByText("production");
+
+    await user.type(screen.getByLabelText("Key name"), "staging");
+    await user.click(screen.getByRole("button", { name: "Create key" }));
+
+    const reveal = await screen.findByRole("region", { name: "New API key" });
+    expect(within(reveal).getByLabelText("API key")).toHaveValue("tp_live_SECRETVALUE");
+    const code = reveal.querySelector("pre")?.textContent ?? "";
+    expect(code).toContain("process.env.TRACEPILOT_KEY");
+    expect(code).not.toContain("tp_live_SECRETVALUE");
+    expect(calls.find((c) => c.method === "POST" && c.path.endsWith("/keys"))?.body).toEqual({
+      name: "staging",
+    });
+
+    await user.click(within(reveal).getByRole("button", { name: "I have saved the key" }));
+    expect(screen.queryByDisplayValue("tp_live_SECRETVALUE")).not.toBeInTheDocument();
+    expect(await screen.findByText("staging")).toBeInTheDocument();
+  });
+
+  it("asks before revoking a key", async () => {
+    const calls = loggedIn();
+    const user = userEvent.setup();
+    renderAt(`/app/projects/${PROJECT_ID}/settings`);
+    await screen.findByText("production");
+
+    await user.click(screen.getByRole("button", { name: "Revoke" }));
+    const confirm = screen.getByRole("group", { name: "Revoke production" });
+    await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Revoke" }));
+    await user.click(screen.getByRole("button", { name: "Yes, revoke it" }));
+    expect(await screen.findByText("revoked")).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "DELETE" && c.path.endsWith(`/keys/${KEY.id}`))).toBe(
+      true,
+    );
+  });
+
+  it("deletes a project only after its name is typed", async () => {
+    const calls = loggedIn();
+    const user = userEvent.setup();
+    const router = renderAt(`/app/projects/${PROJECT_ID}/settings`);
+    await screen.findByRole("heading", { name: "Settings" });
+
+    const remove = screen.getByRole("button", { name: "Delete project" });
+    expect(remove).toBeDisabled();
+    await user.type(screen.getByLabelText(/to confirm/i), "shop api");
+    expect(remove).toBeDisabled();
+    await user.clear(screen.getByLabelText(/to confirm/i));
+    await user.type(screen.getByLabelText(/to confirm/i), "Shop API");
+    await user.click(remove);
+
+    await screen.findByRole("heading", { name: "Your projects" });
+    expect(router.state.location.pathname).toBe("/app");
+    expect(
+      calls.some((c) => c.method === "DELETE" && c.path === `/v1/projects/${PROJECT_ID}`),
+    ).toBe(true);
+  });
+
+  it("logs out and clears the session", async () => {
+    const calls = loggedIn("owner", (call) =>
+      call.path === "/v1/auth/logout" ? new Response(null, { status: 204 }) : undefined,
+    );
+    const user = userEvent.setup();
+    const router = renderAt("/app");
+    await screen.findByText("dev@example.com");
+    await user.click(screen.getByRole("button", { name: "Log out" }));
+    await screen.findByRole("heading", { name: "Log in" });
+    expect(router.state.location.pathname).toBe("/login");
+    expect(calls.some((c) => c.path === "/v1/auth/logout")).toBe(true);
+  });
+});

@@ -36,6 +36,19 @@ test("not-found page has no violations", async ({ page }) => {
   await expectNoViolations(page);
 });
 
+test("login and signup pages have no violations, with errors shown", async ({ page }) => {
+  for (const [path, submit] of [
+    ["/login", "Log in"],
+    ["/signup", "Create account"],
+  ] as const) {
+    await page.goto(path);
+    await expectNoViolations(page);
+    await page.getByRole("button", { name: submit, exact: true }).click();
+    await expect(page.locator("[aria-invalid=true]").first()).toBeVisible();
+    await expectNoViolations(page);
+  }
+});
+
 test("demo and issue detail have no violations", async ({ page }) => {
   await page.goto("/demo");
   const start = page.getByRole("button", { name: "Start the demo" });

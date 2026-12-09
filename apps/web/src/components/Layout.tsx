@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, ScrollRestoration } from "react-router";
+import { useSession } from "../auth/session";
 import { useScrolled } from "../lib/use-reveal";
 import { WakeProvider } from "../wake/WakeProvider";
 import { Logo } from "./Logo";
@@ -9,6 +10,19 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
   `inline-flex min-h-9 items-center rounded-full px-3 text-[14px] transition-colors duration-150 ${
     isActive ? "text-ink" : "text-ink-soft hover:bg-sheet-strong hover:text-ink"
   }`;
+
+function AccountLink() {
+  const session = useSession(false);
+  return session.data ? (
+    <NavLink to="/app" className={navClass}>
+      Projects
+    </NavLink>
+  ) : (
+    <NavLink to="/login" className={navClass}>
+      Log in
+    </NavLink>
+  );
+}
 
 export function Layout() {
   const scrolled = useScrolled();
@@ -50,6 +64,7 @@ export function Layout() {
               <a href={SOURCE} className={`${navClass({ isActive: false })} max-sm:hidden`}>
                 GitHub
               </a>
+              <AccountLink />
               <span aria-hidden="true" className="mx-2 h-4 w-px bg-rule-strong max-sm:hidden" />
               <Link to="/demo" className="btn btn-primary min-h-9 px-3.5 text-[13px]">
                 Try the demo

@@ -170,3 +170,112 @@ export const demoApi = {
       body: { body },
     }),
 };
+
+export type UserRole = "owner" | "tester";
+export type ProjectRole = "owner" | "member" | "viewer";
+
+export interface PublicUser {
+  id: string;
+  email: string;
+  role: UserRole;
+  aiAllowed: boolean;
+  expiresAt: string | null;
+}
+
+export interface AuthSession {
+  accessToken: string;
+  tokenType: "Bearer";
+  expiresIn: number;
+  user: PublicUser;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  slug: string;
+  kind: "owner" | "tester" | "demo";
+  retentionDays: number;
+  createdAt: string;
+  role: ProjectRole;
+}
+
+export interface Me {
+  user: PublicUser;
+  projects: Project[];
+}
+
+export interface ApiKeyView {
+  id: string;
+  name: string;
+  prefix: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+export interface CreatedKey {
+  key: string;
+  apiKey: ApiKeyView;
+}
+
+const authed = { auth: true } as const;
+
+export const authApi = {
+  login: (body: { email: string; password: string }) =>
+    apiRequest<AuthSession>("/v1/auth/login", { method: "POST", body }),
+  signup: (body: { inviteCode: string; email: string; password: string }) =>
+    apiRequest<AuthSession>("/v1/auth/signup", { method: "POST", body }),
+  logout: () => apiRequest<void>("/v1/auth/logout", { method: "POST" }),
+  me: () => apiRequest<Me>("/v1/me", authed),
+};
+
+function projectPath(projectId: string, rest = ""): string {
+  return `/v1/projects/${encodeURIComponent(projectId)}${rest}`;
+}
+
+export const projectsApi = {
+  list: () => apiRequest<{ projects: Project[] }>("/v1/projects", authed),
+  create: (name: string) =>
+    apiRequest<{ project: Project }>("/v1/projects", { ...authed, method: "POST", body: { name } }),
+  get: (projectId: string) => apiRequest<{ project: Project }>(projectPath(projectId), authed),
+  rename: (projectId: string, name: string) =>
+    apiRequest<{ project: Project }>(projectPath(projectId), {
+      ...authed,
+      method: "PATCH",
+      body: { name },
+    }),
+  remove: (projectId: string) =>
+    apiRequest<void>(projectPath(projectId), { ...authed, method: "DELETE" }),
+  stats: (projectId: string) => apiRequest<ProjectStats>(projectPath(projectId, "/stats"), authed),
+  issues: (projectId: string, query?: IssueQuery) =>
+    apiRequest<IssuePage>(projectPath(projectId, `/issues${issueQueryString(query)}`), authed),
+  issue: (projectId: string, issueId: string) =>
+    apiRequest<IssueDetail>(
+      projectPath(projectId, `/issues/${encodeURIComponent(issueId)}`),
+      authed,
+    ),
+  setStatus: (projectId: string, issueId: string, change: StatusChange) =>
+    apiRequest<{ issue: Issue }>(projectPath(projectId, `/issues/${encodeURIComponent(issueId)}`), {
+      ...authed,
+      method: "PATCH",
+      body: change,
+    }),
+  addNote: (projectId: string, issueId: string, body: string) =>
+    apiRequest<{ note: IssueNote }>(
+      projectPath(projectId, `/issues/${encodeURIComponent(issueId)}/notes`),
+      { ...authed, method: "POST", body: { body } },
+    ),
+  keys: (projectId: string) =>
+    apiRequest<{ keys: ApiKeyView[] }>(projectPath(projectId, "/keys"), authed),
+  createKey: (projectId: string, name: string) =>
+    apiRequest<CreatedKey>(projectPath(projectId, "/keys"), {
+      ...authed,
+      method: "POST",
+      body: { name },
+    }),
+  revokeKey: (projectId: string, keyId: string) =>
+    apiRequest<void>(projectPath(projectId, `/keys/${encodeURIComponent(keyId)}`), {
+      ...authed,
+      method: "DELETE",
+    }),
+};

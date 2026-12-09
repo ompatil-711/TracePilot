@@ -1,6 +1,8 @@
 import { createContext, useContext } from "react";
 import {
   demoApi,
+  projectsApi,
+  type Project,
   type Issue,
   type IssueDetail,
   type IssueNote,
@@ -11,6 +13,7 @@ import {
 } from "../lib/endpoints";
 
 export interface DashboardSource {
+  kind: "demo" | "project";
   name: string;
   basePath: string;
   key: readonly unknown[];
@@ -25,7 +28,10 @@ export interface DashboardSource {
   addNote: (issueId: string, body: string) => Promise<{ note: IssueNote }>;
 }
 
+export const PROJECT_NOTE_MAX = 2000;
+
 export const demoSource: DashboardSource = {
+  kind: "demo",
   name: "Sample shop",
   basePath: "/demo",
   key: ["demo"],
@@ -40,6 +46,29 @@ export const demoSource: DashboardSource = {
   setStatus: demoApi.setStatus,
   addNote: demoApi.addNote,
 };
+
+export function projectBasePath(projectId: string): string {
+  return `/app/projects/${encodeURIComponent(projectId)}`;
+}
+
+export function projectSource(project: Project): DashboardSource {
+  const id = project.id;
+  return {
+    kind: "project",
+    name: project.name,
+    basePath: projectBasePath(id),
+    key: ["project", id],
+    stats: () => projectsApi.stats(id),
+    issues: (query) => projectsApi.issues(id, query),
+    issue: (issueId) => projectsApi.issue(id, issueId),
+    canAct: project.role !== "viewer",
+    hints: false,
+    noteMax: PROJECT_NOTE_MAX,
+    notesNotice: null,
+    setStatus: (issueId, change) => projectsApi.setStatus(id, issueId, change),
+    addNote: (issueId, body) => projectsApi.addNote(id, issueId, body),
+  };
+}
 
 export const SourceContext = createContext<DashboardSource | null>(null);
 

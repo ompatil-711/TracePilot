@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router";
+import { isUnauthorized } from "../auth/auth-logic";
 import { DemoGate } from "../dashboard/DemoGate";
 import { ErrorState } from "../dashboard/ErrorState";
 import { Hint } from "../dashboard/Hint";
@@ -17,7 +18,7 @@ function Message({ children }: { children: ReactNode }) {
   return <div className="max-w-2xl text-[15px] text-ink-soft">{children}</div>;
 }
 
-function IssueDetailPage() {
+export function IssueScreen() {
   const { issueId = "" } = useParams();
   const source = useSource();
   const now = useNow(30_000);
@@ -41,7 +42,7 @@ function IssueDetailPage() {
     const error = detail.error;
     const missing = error instanceof ApiError && (error.status === 404 || error.status === 400);
     body =
-      demoProblem(error).kind === "no-session" ? (
+      demoProblem(error).kind === "no-session" || isUnauthorized(error) ? (
         <ErrorState error={error} onRetry={() => void detail.refetch()} />
       ) : (
         <Message>
@@ -50,7 +51,9 @@ function IssueDetailPage() {
           </h1>
           <p role="alert" className="mt-3">
             {missing
-              ? "It may have been cleared by the nightly demo reset."
+              ? source.kind === "demo"
+                ? "It may have been cleared by the nightly demo reset."
+                : "It may have been deleted, or it belongs to another project."
               : demoProblem(error).message}
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
@@ -105,7 +108,7 @@ export function DemoIssuePage() {
   return (
     <section className="page py-10 sm:py-14">
       <DemoGate>
-        <IssueDetailPage />
+        <IssueScreen />
       </DemoGate>
     </section>
   );

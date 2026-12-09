@@ -150,6 +150,10 @@
     @apply border border-rule-strong bg-transparent text-ink hover:bg-sheet-strong;
   }
 
+  .btn-danger {
+    @apply border border-signal/60 bg-transparent text-signal hover:bg-signal-wash;
+  }
+
   .link {
     @apply underline decoration-rule decoration-1 underline-offset-4 transition-colors hover:decoration-ink;
   }

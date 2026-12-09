@@ -81,7 +81,7 @@ function IssueRow({ issue, now }: { issue: ListIssue; now: number }) {
   );
 }
 
-function IssuesList() {
+export function IssuesScreen() {
   const source = useSource();
   const now = useNow(30_000);
   const [params, setParams] = useSearchParams();
@@ -253,6 +253,15 @@ function IssuesList() {
           <div className="py-8 text-[15px] text-ink-soft">
             {filtered ? (
               <p>No issues match these filters.</p>
+            ) : source.kind === "project" ? (
+              <p>
+                No open issues. Send an error with the Node SDK and it shows up here; API keys are
+                in{" "}
+                <Link to={`${source.basePath}/settings`} className="text-ink underline">
+                  Settings
+                </Link>
+                .
+              </p>
             ) : (
               <p>
                 No open issues.{" "}
@@ -302,7 +311,7 @@ export function DemoIssuesPage() {
   return (
     <section className="page py-10 sm:py-14">
       <DemoGate>
-        <IssuesList />
+        <IssuesScreen />
       </DemoGate>
     </section>
   );
