@@ -44,6 +44,10 @@ describe("authProblem", () => {
     expect(
       authProblem(new ApiError(401, "INVALID_CREDENTIALS", "Email or password is incorrect")),
     ).toBe("Email or password is incorrect");
+    expect(authProblem(new ApiError(502, "HTTP_502", "Something went wrong"))).toMatch(
+      /still starting/i,
+    );
+    expect(authProblem(new ApiError(500, "INTERNAL", "Internal error"))).toBe("Internal error");
     expect(authProblem(new Error("boom"))).toMatch(/something went wrong/i);
   });
 

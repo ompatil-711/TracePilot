@@ -57,7 +57,12 @@ export function ProjectLayout() {
     { to: "/app", label: "All projects", end: true },
     { to: base, label: "Overview", end: true },
     { to: `${base}/issues`, label: "Issues" },
-    ...(project.role === "owner" ? [{ to: `${base}/settings`, label: "Settings" }] : []),
+    ...(project.role === "owner"
+      ? [
+          { to: `${base}/setup`, label: "Set up" },
+          { to: `${base}/settings`, label: "Settings" },
+        ]
+      : []),
   ];
 
   return (

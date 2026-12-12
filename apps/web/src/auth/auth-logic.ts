@@ -30,6 +30,9 @@ export function authProblem(error: unknown): string {
     if (error.code === "VALIDATION_ERROR") return "Please check the fields and try again.";
     if (error.code === "RATE_LIMITED")
       return "Too many attempts. Please wait a while and try again.";
+    if (error.status >= 500 && error.code.startsWith("HTTP_")) {
+      return "The server is still starting. Please try again in a few seconds.";
+    }
     return error.message;
   }
   return "Something went wrong. Please try again.";

@@ -46,6 +46,26 @@ const STATS: ProjectStats = {
 
 const EMPTY: IssuePage = { issues: [], nextCursor: null };
 
+const FIRST: IssuePage = {
+  nextCursor: null,
+  issues: [
+    {
+      id: "66666666-6666-4666-8666-666666666666",
+      title: "Error: TracePilot test: it works",
+      type: "Error",
+      culprit: null,
+      level: "error",
+      status: "open",
+      eventCount: 1,
+      firstSeen: NOW,
+      lastSeen: NOW,
+      resolvedAt: null,
+      reopenedCount: 0,
+      trend: [],
+    },
+  ],
+};
+
 const KEY: ApiKeyView = {
   id: "44444444-4444-4444-8444-444444444444",
   name: "production",
@@ -141,6 +161,7 @@ function renderAt(path: string) {
 
 afterEach(() => {
   setAccessToken(null);
+  localStorage.clear();
   vi.unstubAllGlobals();
 });
 
@@ -169,9 +190,7 @@ describe("account pages", () => {
     });
     const user = userEvent.setup();
     const router = renderAt("/login?next=//evil.example");
-    await screen.findByRole("heading", { name: "Log in" });
-
-    await user.click(screen.getByRole("button", { name: "Log in" }));
+    await user.click(await screen.findByRole("button", { name: "Log in" }));
     expect(screen.getByText("Enter your email.")).toBeInTheDocument();
     expect(calls.some((c) => c.path === "/v1/auth/login")).toBe(false);
 
@@ -192,6 +211,15 @@ describe("account pages", () => {
     expect(calls.find((c) => c.path === "/v1/projects")?.auth).toBe("Bearer token-1");
   });
 
+  it("keeps the login button off until the server is awake", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => undefined)),
+    );
+    renderAt("/login");
+    expect(await screen.findByRole("button", { name: "Waiting for the server…" })).toBeDisabled();
+  });
+
   it("shows the server's message for a wrong password", async () => {
     serve((call) => {
       if (call.path === "/v1/auth/refresh") return unauthorized();
@@ -205,7 +233,7 @@ describe("account pages", () => {
     });
     const user = userEvent.setup();
     renderAt("/login");
-    await screen.findByRole("heading", { name: "Log in" });
+    await screen.findByRole("button", { name: "Log in" });
     await user.type(screen.getByLabelText("Email"), "dev@example.com");
     await user.type(screen.getByLabelText("Password"), "wrong");
     await user.click(screen.getByRole("button", { name: "Log in" }));
@@ -216,7 +244,7 @@ describe("account pages", () => {
     const calls = serve((call) => (call.path === "/v1/auth/refresh" ? unauthorized() : undefined));
     const user = userEvent.setup();
     renderAt("/signup");
-    await screen.findByRole("heading", { name: "Create an account" });
+    await screen.findByRole("button", { name: "Create account" });
     await user.type(screen.getByLabelText("Password"), "short");
     await user.click(screen.getByRole("button", { name: "Create account" }));
     expect(screen.getByText("Enter your invite code.")).toBeInTheDocument();
@@ -224,14 +252,53 @@ describe("account pages", () => {
     expect(calls.some((c) => c.path === "/v1/auth/signup")).toBe(false);
   });
 
-  it("shows the project dashboard with an empty state that points to settings", async () => {
+  it("shows the project dashboard with an empty state that points to setup", async () => {
     loggedIn();
     renderAt(`/app/projects/${PROJECT_ID}/issues`);
     const nav = await screen.findByRole("navigation", { name: "Shop API" });
     expect(within(nav).getByRole("link", { name: "Settings" })).toBeInTheDocument();
     expect(await screen.findByText(/no open issues/i)).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Settings" })).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Set up your app" })).toHaveAttribute(
+      "href",
+      `/app/projects/${PROJECT_ID}/setup`,
+    );
     expect(screen.queryByRole("complementary", { name: "Tip" })).not.toBeInTheDocument();
+  });
+
+  it("walks an owner through setup and notices the first error", async () => {
+    let issueCalls = 0;
+    loggedIn("owner", (call) => {
+      if (!call.path.startsWith(`/v1/projects/${PROJECT_ID}/issues`)) return undefined;
+      issueCalls += 1;
+      return Response.json(issueCalls < 2 ? EMPTY : FIRST);
+    });
+    const user = userEvent.setup();
+    renderAt(`/app/projects/${PROJECT_ID}/setup`);
+    expect(await screen.findByRole("heading", { name: "Set up your app" })).toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent(/waiting for your first error/i);
+    expect(screen.getByText(/already has an active key/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Create key" }));
+    const reveal = await screen.findByRole("region", { name: "New API key" });
+    expect(within(reveal).getByLabelText("API key")).toHaveValue("tp_live_SECRETVALUE");
+
+    expect(
+      await screen.findByText("First error received.", undefined, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open it" })).toHaveAttribute(
+      "href",
+      `/app/projects/${PROJECT_ID}/issues/${FIRST.issues[0]?.id ?? ""}`,
+    );
+  }, 10_000);
+
+  it("tells the owner when every key is revoked", async () => {
+    loggedIn("owner", (call) =>
+      call.path === `/v1/projects/${PROJECT_ID}/keys` && call.method === "GET"
+        ? Response.json({ keys: [{ ...KEY, revokedAt: NOW }] })
+        : undefined,
+    );
+    renderAt(`/app/projects/${PROJECT_ID}/setup`);
+    expect(await screen.findByText(/all keys of this project are revoked/i)).toBeInTheDocument();
   });
 
   it("hides settings from a viewer", async () => {
@@ -239,6 +306,7 @@ describe("account pages", () => {
     renderAt(`/app/projects/${PROJECT_ID}/settings`);
     const nav = await screen.findByRole("navigation", { name: "Shop API" });
     expect(within(nav).queryByRole("link", { name: "Settings" })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole("link", { name: "Set up" })).not.toBeInTheDocument();
     expect(await screen.findByText(/only project owners/i)).toBeInTheDocument();
   });
 
@@ -306,6 +374,16 @@ describe("account pages", () => {
     ).toBe(true);
   });
 
+  it("points the header Dashboard link to the user's projects after login", async () => {
+    loggedIn();
+    renderAt("/app");
+    await screen.findByRole("heading", { name: "Your projects" });
+    const main = screen.getByRole("navigation", { name: "Main" });
+    expect(within(main).getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/app");
+    expect(within(main).queryByRole("link", { name: "Log in" })).not.toBeInTheDocument();
+    expect(localStorage.getItem("tracepilot.signed-in")).toBe("1");
+  });
+
   it("logs out and clears the session", async () => {
     const calls = loggedIn("owner", (call) =>
       call.path === "/v1/auth/logout" ? new Response(null, { status: 204 }) : undefined,
@@ -317,5 +395,11 @@ describe("account pages", () => {
     await screen.findByRole("heading", { name: "Log in" });
     expect(router.state.location.pathname).toBe("/login");
     expect(calls.some((c) => c.path === "/v1/auth/logout")).toBe(true);
+    expect(localStorage.getItem("tracepilot.signed-in")).toBeNull();
+    expect(
+      within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", {
+        name: "Dashboard",
+      }),
+    ).toHaveAttribute("href", "/demo/overview");
   });
 });

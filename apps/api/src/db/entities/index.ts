@@ -8,6 +8,7 @@ import { Issue } from "./issue.js";
 import { ProjectMember } from "./project-member.js";
 import { Project } from "./project.js";
 import { RefreshToken } from "./refresh-token.js";
+import { Switch } from "./switch.js";
 import { UsageCounter } from "./usage-counter.js";
 import { User } from "./user.js";
 
@@ -22,6 +23,7 @@ export {
   Project,
   ProjectMember,
   RefreshToken,
+  Switch,
   UsageCounter,
   User,
 };
@@ -39,4 +41,5 @@ export const entities = [
   ErrorEvent,
   DemoSession,
   IssueNote,
+  Switch,
 ];

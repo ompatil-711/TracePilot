@@ -255,12 +255,10 @@ export function IssuesScreen() {
               <p>No issues match these filters.</p>
             ) : source.kind === "project" ? (
               <p>
-                No open issues. Send an error with the Node SDK and it shows up here; API keys are
-                in{" "}
-                <Link to={`${source.basePath}/settings`} className="text-ink underline">
-                  Settings
+                No open issues. Send an error with the Node SDK and it shows up here.{" "}
+                <Link to={`${source.basePath}/setup`} className="text-ink underline">
+                  Set up your app
                 </Link>
-                .
               </p>
             ) : (
               <p>

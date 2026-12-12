@@ -259,12 +259,17 @@ Remove-Item Env:DATABASE_URL
 
 ## Part 6: switches
 
+**Everyday way:** the admin page (`/app/admin`, site owner only) turns the demo, tester signup and tester events off and on at once, without a redeploy.
+
+**Hard off:** the variables below win over the admin page. While one is `false`, the page shows "Off in the server settings" and cannot turn it on.
+
 Change in Render → `tracepilot-api` → **Environment**. Saving redeploys (about a minute).
 
 | Variable                      | Effect                                      | When to use                                |
 | ----------------------------- | ------------------------------------------- | ------------------------------------------ |
 | `DEMO_ENABLED=false`          | All `/v1/demo` routes answer 503 `DEMO_OFF` | Abuse, or the daily budget is being burned |
 | `TESTER_INGEST_ENABLED=false` | Tester projects get 503 on ingest           | Default until Phase 5                      |
+| `TESTER_SIGNUP_ENABLED=false` | Signup answers 503 `SIGNUP_PAUSED`          | Invite codes leaked                        |
 | `RUN_WORKER=false`            | No worker inside the API                    | Only if a separate paid worker exists      |
 | `SELF_REPORT_KEY` empty       | Dogfooding off                              | If self-reports become noisy               |
 

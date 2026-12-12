@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ApiKeyView } from "../lib/endpoints";
-import { deleteConfirmed, keyState, sdkSnippet, sortKeys } from "./settings-logic";
+import { deleteConfirmed, keySetup, keyState, sdkSnippet, sortKeys } from "./settings-logic";
 
 function key(id: string, createdAt: string, revokedAt: string | null = null): ApiKeyView {
   return { id, name: id, prefix: `tp_live_${id}`, lastUsedAt: null, revokedAt, createdAt };
@@ -43,5 +43,21 @@ describe("sdkSnippet", () => {
 
   it("falls back to a default service name", () => {
     expect(sdkSnippet("https://x.example", "!!!")).toContain('service: "my-service"');
+  });
+});
+
+describe("keySetup", () => {
+  it("reads the key situation", () => {
+    expect(keySetup(undefined)).toBe("loading");
+    expect(keySetup([])).toBe("no-key");
+    expect(keySetup([key("a", "2026-12-01T00:00:00Z", "2026-12-02T00:00:00Z")])).toBe(
+      "all-revoked",
+    );
+    expect(
+      keySetup([
+        key("a", "2026-12-01T00:00:00Z", "2026-12-02T00:00:00Z"),
+        key("b", "2026-12-03T00:00:00Z"),
+      ]),
+    ).toBe("has-key");
   });
 });

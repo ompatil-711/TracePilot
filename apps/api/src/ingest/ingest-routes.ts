@@ -16,7 +16,7 @@ export interface IngestDeps {
   db: DataSource;
   redis: Redis;
   queue: EventsQueue;
-  testerIngestEnabled: boolean;
+  testerIngestOpen: () => Promise<boolean>;
 }
 
 const tooMany = (message: string) => new AppError(429, "RATE_LIMITED", message);
@@ -26,7 +26,7 @@ function uniqueById(events: TraceEvent[]): TraceEvent[] {
   return events.filter((event) => !seen.has(event.eventId) && seen.add(event.eventId));
 }
 
-export function ingestRouter({ db, redis, queue, testerIngestEnabled }: IngestDeps): Router {
+export function ingestRouter({ db, redis, queue, testerIngestOpen }: IngestDeps): Router {
   const router = Router();
 
   router.post(
@@ -35,7 +35,7 @@ export function ingestRouter({ db, redis, queue, testerIngestEnabled }: IngestDe
     express.json({ limit: INGEST_BODY_LIMIT }),
     async (req, res) => {
       const key = apiKeyOf(req);
-      if (key.projectKind === "tester" && !testerIngestEnabled) {
+      if (key.projectKind === "tester" && !(await testerIngestOpen())) {
         throw new AppError(503, "INGEST_PAUSED", "Tester ingest is switched off for now");
       }
 

@@ -4,8 +4,30 @@ import { authApi, type AuthSession, type Me } from "../lib/endpoints";
 import { isUnauthorized } from "./auth-logic";
 
 export const SESSION_KEY = ["session"] as const;
+const SIGNED_IN_FLAG = "tracepilot.signed-in";
 
-export async function loadSession(): Promise<Me | null> {
+export function wasSignedIn(): boolean {
+  try {
+    return localStorage.getItem(SIGNED_IN_FLAG) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markSignedIn(signedIn: boolean): void {
+  try {
+    if (signedIn) localStorage.setItem(SIGNED_IN_FLAG, "1");
+    else localStorage.removeItem(SIGNED_IN_FLAG);
+  } catch {
+    return;
+  }
+}
+
+function clearAccountData(queryClient: QueryClient): void {
+  for (const root of ["project", "admin"]) queryClient.removeQueries({ queryKey: [root] });
+}
+
+async function fetchSession(): Promise<Me | null> {
   if (!getAccessToken() && !(await refreshSession())) return null;
   try {
     return await authApi.me();
@@ -16,6 +38,12 @@ export async function loadSession(): Promise<Me | null> {
     }
     throw error;
   }
+}
+
+export async function loadSession(): Promise<Me | null> {
+  const me = await fetchSession();
+  markSignedIn(me !== null);
+  return me;
 }
 
 export function useSession(enabled = true) {
@@ -29,7 +57,7 @@ export function useSession(enabled = true) {
 }
 
 async function startSession(queryClient: QueryClient, session: AuthSession): Promise<void> {
-  queryClient.removeQueries({ queryKey: ["project"] });
+  clearAccountData(queryClient);
   setAccessToken(session.accessToken);
   await queryClient.fetchQuery({ queryKey: SESSION_KEY, queryFn: loadSession, staleTime: 0 });
 }
@@ -58,7 +86,8 @@ export function useLogout() {
         await authApi.logout();
       } finally {
         setAccessToken(null);
-        queryClient.removeQueries({ queryKey: ["project"] });
+        markSignedIn(false);
+        clearAccountData(queryClient);
         queryClient.setQueryData(SESSION_KEY, null);
       }
     },

@@ -279,3 +279,75 @@ export const projectsApi = {
       method: "DELETE",
     }),
 };
+
+export type SwitchName = "demo" | "tester_signup" | "tester_ingest";
+
+export interface AdminSwitch {
+  name: SwitchName;
+  enabled: boolean;
+  locked: boolean;
+  updatedAt: string | null;
+}
+
+export interface AdminInvite {
+  id: string;
+  status: "unused" | "used" | "expired";
+  aiAllowed: boolean;
+  createdAt: string;
+  expiresAt: string;
+  usedAt: string | null;
+  usedBy: string | null;
+}
+
+export interface AdminTester {
+  id: string;
+  email: string;
+  createdAt: string;
+  expiresAt: string | null;
+  lastLoginAt: string | null;
+  projects: number;
+  eventsToday: number;
+}
+
+export interface AdminUsage {
+  day: string;
+  testers: { events: number; limit: number };
+  projects: { id: string; name: string; kind: Project["kind"]; events: number; limit: number }[];
+}
+
+export interface AdminQueue {
+  counts: { waiting: number; active: number; delayed: number; failed: number; completed: number };
+  failed: {
+    id: string | null;
+    projectId: string;
+    attempts: number;
+    failedAt: string | null;
+    reason: string;
+  }[];
+}
+
+export interface CreatedInvite {
+  code: string;
+  expiresAt: string;
+}
+
+export const adminApi = {
+  switches: () => apiRequest<{ switches: AdminSwitch[] }>("/v1/admin/switches", authed),
+  setSwitch: (name: SwitchName, enabled: boolean) =>
+    apiRequest<{ switch: AdminSwitch }>("/v1/admin/switches", {
+      ...authed,
+      method: "PATCH",
+      body: { name, enabled },
+    }),
+  usage: () => apiRequest<AdminUsage>("/v1/admin/usage", authed),
+  queue: () => apiRequest<AdminQueue>("/v1/admin/queue", authed),
+  testers: () => apiRequest<{ testers: AdminTester[] }>("/v1/admin/testers", authed),
+  invites: () => apiRequest<{ invites: AdminInvite[] }>("/v1/admin/invites", authed),
+  createInvite: (days: number) =>
+    apiRequest<CreatedInvite>("/v1/admin/invites", { ...authed, method: "POST", body: { days } }),
+  cancelInvite: (inviteId: string) =>
+    apiRequest<void>(`/v1/admin/invites/${encodeURIComponent(inviteId)}`, {
+      ...authed,
+      method: "DELETE",
+    }),
+};

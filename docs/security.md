@@ -2,7 +2,7 @@
 
 How TracePilot protects accounts, projects and the data it receives, and what is still open. Updated every phase.
 
-Last update: Phase 2 (ingest pipeline), 5 December 2026.
+Last update: Phase 5.2 (admin page), 12 December 2026.
 
 ## Threats and what stops them
 
@@ -36,12 +36,13 @@ Last update: Phase 2 (ingest pipeline), 5 December 2026.
 
 - Routers mount the login check for every route they hold, so a new route is protected unless it is deliberately public. Public routes: `/health`, `/ready`, `/v1/auth/signup`, `/v1/auth/login`, `/v1/auth/refresh`, `/v1/auth/logout`.
 - Project routes declare a minimum role: viewer < member < owner. Read needs viewer; rename, delete and key management need owner.
+- Admin routes (`/v1/admin`) need the site owner: the router applies the login check and `requireOwner` to every route it holds. Testers get 403. Failed-job reasons are redacted and event data is never returned.
 - A user who is not a member gets 404, so a project's existence is not revealed. A member with too low a role gets 403.
 - Ingest will use API keys (`X-Api-Key`), checked by hash; revoked and unknown keys are refused the same way.
 
 ## Audit log
 
-Written for: signup, login, failed login, refresh reuse, logout, project created, renamed and deleted, API key created and revoked, owner created, invite created. IP addresses are stored only as an HMAC.
+Written for: signup, login, failed login, refresh reuse, logout, project created, renamed and deleted, API key created and revoked, owner created, invite created and cancelled, switch turned on and off. IP addresses are stored only as an HMAC.
 
 ## Known limits
 

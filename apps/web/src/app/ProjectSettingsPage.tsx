@@ -1,12 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import {
-  authProblem,
-  KEY_NAME_MAX,
-  PROJECT_NAME_MAX,
-  projectNameProblem,
-} from "../auth/auth-logic";
+import { PROJECT_NAME_MAX, projectNameProblem } from "../auth/auth-logic";
 import { SESSION_KEY } from "../auth/session";
 import { ErrorState } from "../dashboard/ErrorState";
 import { projectsApi, type ApiKeyView, type CreatedKey, type Project } from "../lib/endpoints";
@@ -14,10 +9,8 @@ import { timeAgo } from "../lib/time";
 import { useNow } from "../lib/use-now";
 import { projectInfoKey } from "./ProjectLayout";
 import { PROJECTS_KEY } from "./ProjectsPage";
-import { deleteConfirmed, keyState, sdkSnippet, sortKeys } from "./settings-logic";
-
-const INPUT =
-  "h-10 min-w-0 flex-1 rounded-md border border-rule-strong bg-paper px-3 text-[14px] text-ink";
+import { CreateKeyForm, INPUT, keysQueryKey, NewKeyReveal, Problem } from "./keys";
+import { deleteConfirmed, keyState, sortKeys } from "./settings-logic";
 
 function Block({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
   const id = `settings-${title.toLowerCase().replace(/\s+/g, "-")}`;
@@ -29,14 +22,6 @@ function Block({ title, lead, children }: { title: string; lead: string; childre
       <p className="mt-1 text-[14px] text-ink-soft">{lead}</p>
       <div className="mt-5">{children}</div>
     </section>
-  );
-}
-
-function Problem({ error }: { error: unknown }) {
-  return (
-    <p role="alert" className="mt-2 text-[13px] text-signal">
-      {authProblem(error)}
-    </p>
   );
 }
 
@@ -103,73 +88,6 @@ function RenameProject({ project }: { project: Project }) {
   );
 }
 
-function NewKeyReveal({ created, onDone }: { created: CreatedKey; onDone: () => void }) {
-  const [copied, setCopied] = useState<"key" | "snippet" | null>(null);
-  const snippet = sdkSnippet(window.location.origin, created.apiKey.name);
-
-  async function copy(what: "key" | "snippet", text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(what);
-    } catch {
-      setCopied(null);
-    }
-  }
-
-  return (
-    <div
-      role="region"
-      aria-label="New API key"
-      className="rounded-lg border border-ok/50 bg-ok-wash p-4"
-    >
-      <p className="text-[14px] text-ink">
-        Copy this key now. TracePilot stores only a hash, so it is never shown again.
-      </p>
-      <label htmlFor="new-key" className="mt-3 block text-[13px] text-ink-soft">
-        API key
-      </label>
-      <div className="mt-1 flex flex-wrap gap-3">
-        <input
-          id="new-key"
-          readOnly
-          value={created.key}
-          onFocus={(event) => event.target.select()}
-          className={`${INPUT} font-mono`}
-        />
-        <button
-          type="button"
-          onClick={() => void copy("key", created.key)}
-          className="btn btn-secondary"
-        >
-          {copied === "key" ? "Copied" : "Copy key"}
-        </button>
-      </div>
-      <p className="mt-4 text-[13px] text-ink-soft">
-        Put it in your app&apos;s environment as <code className="font-mono">TRACEPILOT_KEY</code>,
-        then add the SDK:
-      </p>
-      <pre className="mt-2 overflow-x-auto rounded-md border border-rule bg-paper p-4 text-[13px] leading-[1.7]">
-        <code>{snippet}</code>
-      </pre>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <button
-          type="button"
-          onClick={() => void copy("snippet", snippet)}
-          className="btn btn-secondary"
-        >
-          {copied === "snippet" ? "Copied" : "Copy code"}
-        </button>
-        <button type="button" onClick={onDone} className="btn btn-primary">
-          I have saved the key
-        </button>
-      </div>
-      <p aria-live="polite" className="sr-only">
-        {copied ? `${copied === "key" ? "Key" : "Code"} copied` : ""}
-      </p>
-    </div>
-  );
-}
-
 function KeyRow({
   projectId,
   apiKey,
@@ -187,7 +105,7 @@ function KeyRow({
     mutationFn: () => projectsApi.revokeKey(projectId, apiKey.id),
     onSuccess: () => {
       setConfirming(false);
-      void queryClient.invalidateQueries({ queryKey: ["project", projectId, "keys"] });
+      void queryClient.invalidateQueries({ queryKey: keysQueryKey(projectId) });
     },
   });
 
@@ -250,26 +168,12 @@ function KeyRow({
 }
 
 function ApiKeys({ project }: { project: Project }) {
-  const queryClient = useQueryClient();
   const now = useNow(30_000);
-  const [name, setName] = useState("");
   const [created, setCreated] = useState<CreatedKey | null>(null);
-  const keysKey = ["project", project.id, "keys"] as const;
-  const keys = useQuery({ queryKey: keysKey, queryFn: () => projectsApi.keys(project.id) });
-
-  const create = useMutation({
-    mutationFn: () => projectsApi.createKey(project.id, name.trim()),
-    onSuccess: (data) => {
-      setCreated(data);
-      setName("");
-      void queryClient.invalidateQueries({ queryKey: keysKey });
-    },
+  const keys = useQuery({
+    queryKey: keysQueryKey(project.id),
+    queryFn: () => projectsApi.keys(project.id),
   });
-
-  function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (name.trim()) create.mutate();
-  }
 
   const list = sortKeys(keys.data?.keys ?? []);
 
@@ -279,31 +183,9 @@ function ApiKeys({ project }: { project: Project }) {
       lead="Your app sends errors with one of these keys. Revoke a key if it leaks."
     >
       {created ? (
-        <NewKeyReveal created={created} onDone={() => setCreated(null)} />
+        <NewKeyReveal created={created} service={project.name} onDone={() => setCreated(null)} />
       ) : (
-        <form onSubmit={onSubmit} noValidate>
-          <label htmlFor="key-name" className="block text-[13px] text-ink-soft">
-            Key name
-          </label>
-          <div className="mt-1 flex flex-wrap gap-3">
-            <input
-              id="key-name"
-              value={name}
-              maxLength={KEY_NAME_MAX}
-              placeholder="production server"
-              onChange={(event) => setName(event.target.value)}
-              className={INPUT}
-            />
-            <button
-              type="submit"
-              disabled={create.isPending || !name.trim()}
-              className="btn btn-primary disabled:opacity-60"
-            >
-              {create.isPending ? "Creating…" : "Create key"}
-            </button>
-          </div>
-          {create.isError ? <Problem error={create.error} /> : null}
-        </form>
+        <CreateKeyForm projectId={project.id} onCreated={setCreated} />
       )}
       <div className="mt-5 border-t border-rule">
         {keys.isPending ? (

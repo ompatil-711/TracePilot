@@ -5,6 +5,8 @@ import helmet from "helmet";
 import type { Logger } from "pino";
 import type { Redis } from "ioredis";
 import type { DataSource } from "typeorm";
+import { adminRouter } from "./admin/admin-routes.js";
+import { createSwitches } from "./admin/switches.js";
 import { authRouter } from "./auth/auth-routes.js";
 import { AuthService } from "./auth/auth-service.js";
 import { deriveKeys } from "./auth/crypto.js";
@@ -26,7 +28,12 @@ import type { EventsQueue } from "./queue/events-queue.js";
 export interface AppDeps {
   env: Pick<
     Env,
-    "NODE_ENV" | "CORS_ORIGINS" | "TRUST_PROXY_HOPS" | "AUTH_SECRET" | "TESTER_INGEST_ENABLED"
+    | "NODE_ENV"
+    | "CORS_ORIGINS"
+    | "TRUST_PROXY_HOPS"
+    | "AUTH_SECRET"
+    | "TESTER_INGEST_ENABLED"
+    | "TESTER_SIGNUP_ENABLED"
   >;
   logger: Logger;
   db: DataSource;
@@ -52,6 +59,11 @@ export function createApp({
   onUnexpectedError,
 }: AppDeps) {
   const keys = deriveKeys(env.AUTH_SECRET);
+  const switches = createSwitches(db, {
+    demo: demo.enabled,
+    tester_signup: env.TESTER_SIGNUP_ENABLED,
+    tester_ingest: env.TESTER_INGEST_ENABLED,
+  });
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", env.TRUST_PROXY_HOPS);
@@ -71,7 +83,7 @@ export function createApp({
   });
   app.use(
     "/v1/ingest",
-    ingestRouter({ db, redis, queue, testerIngestEnabled: env.TESTER_INGEST_ENABLED }),
+    ingestRouter({ db, redis, queue, testerIngestOpen: () => switches.isOn("tester_ingest") }),
   );
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());
@@ -103,11 +115,13 @@ export function createApp({
       new AuthService(db, keys),
       env.NODE_ENV === "production",
       createAuthLimits(authLimits),
+      () => switches.isOn("tester_signup"),
     ),
   );
   const authenticated = requireAuth(db, keys.jwtKey);
   app.use("/v1/me", meRouter(db, authenticated));
   app.use("/v1/projects", projectsRouter(db, authenticated));
+  app.use("/v1/admin", adminRouter({ db, queue, switches, requireAuth: authenticated }));
   app.use(
     "/v1/demo",
     demoRouter({
@@ -115,7 +129,9 @@ export function createApp({
       redis,
       ipKey: keys.ipKey,
       secureCookies: env.NODE_ENV === "production",
-      ...demo,
+      isOpen: () => switches.isOn("demo"),
+      runtime: demo.runtime,
+      limits: demo.limits,
     }),
   );
 

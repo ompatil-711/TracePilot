@@ -1,7 +1,9 @@
 import type { RouteObject } from "react-router";
+import { AdminPage } from "./admin/AdminPage";
 import { AppLayout } from "./app/AppLayout";
 import { ProjectLayout } from "./app/ProjectLayout";
 import { ProjectSettingsPage } from "./app/ProjectSettingsPage";
+import { ProjectSetupPage } from "./app/ProjectSetupPage";
 import { ProjectsPage } from "./app/ProjectsPage";
 import { Layout } from "./components/Layout";
 import { DemoLayout } from "./dashboard/DemoLayout";
@@ -35,6 +37,7 @@ export const routes: RouteObject[] = [
         element: <AppLayout />,
         children: [
           { index: true, element: <ProjectsPage /> },
+          { path: "admin", element: <AdminPage /> },
           {
             path: "projects/:projectId",
             element: <ProjectLayout />,
@@ -42,6 +45,7 @@ export const routes: RouteObject[] = [
               { index: true, element: <OverviewScreen /> },
               { path: "issues", element: <IssuesScreen /> },
               { path: "issues/:issueId", element: <IssueScreen /> },
+              { path: "setup", element: <ProjectSetupPage /> },
               { path: "settings", element: <ProjectSettingsPage /> },
             ],
           },

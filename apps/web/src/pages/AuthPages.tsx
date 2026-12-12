@@ -97,6 +97,27 @@ function AuthShell({
   );
 }
 
+function useServerReady(): boolean {
+  return useWake().phase === "ready";
+}
+
+function SubmitButton({
+  busy,
+  busyLabel,
+  label,
+}: {
+  busy: boolean;
+  busyLabel: string;
+  label: string;
+}) {
+  const ready = useServerReady();
+  return (
+    <button type="submit" disabled={busy || !ready} className="btn btn-primary disabled:opacity-60">
+      {!ready ? "Waiting for the server…" : busy ? busyLabel : label}
+    </button>
+  );
+}
+
 function useSignedInRedirect(): string | null {
   const { phase } = useWake();
   const [params] = useSearchParams();
@@ -110,6 +131,7 @@ export function LoginPage() {
   const next = safeNext(params.get("next"));
   const signedIn = useSignedInRedirect();
   const login = useLogin();
+  const ready = useServerReady();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -122,7 +144,7 @@ export function LoginPage() {
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     setSubmitted(true);
-    if (emailProblem(email) || !password) return;
+    if (!ready || emailProblem(email) || !password) return;
     login.mutate(
       { email: email.trim(), password },
       { onSuccess: () => void navigate(next, { replace: true }) },
@@ -157,13 +179,7 @@ export function LoginPage() {
             {authProblem(login.error)}
           </p>
         ) : null}
-        <button
-          type="submit"
-          disabled={login.isPending}
-          className="btn btn-primary disabled:opacity-60"
-        >
-          {login.isPending ? "Logging in…" : "Log in"}
-        </button>
+        <SubmitButton busy={login.isPending} busyLabel="Logging in…" label="Log in" />
       </form>
       <p className="mt-5 text-[14px] text-ink-soft">
         Have an invite?{" "}
@@ -184,6 +200,7 @@ export function SignupPage() {
   const navigate = useNavigate();
   const signedIn = useSignedInRedirect();
   const signup = useSignup();
+  const ready = useServerReady();
   const [inviteCode, setInviteCode] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -198,6 +215,7 @@ export function SignupPage() {
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     setSubmitted(true);
+    if (!ready) return;
     if (inviteCode.trim().length < 8 || emailProblem(email) || newPasswordProblem(password)) return;
     signup.mutate(
       { inviteCode: inviteCode.trim(), email: email.trim(), password },
@@ -243,13 +261,11 @@ export function SignupPage() {
             {authProblem(signup.error)}
           </p>
         ) : null}
-        <button
-          type="submit"
-          disabled={signup.isPending}
-          className="btn btn-primary disabled:opacity-60"
-        >
-          {signup.isPending ? "Creating account…" : "Create account"}
-        </button>
+        <SubmitButton
+          busy={signup.isPending}
+          busyLabel="Creating account…"
+          label="Create account"
+        />
       </form>
       <p className="mt-5 text-[14px] text-ink-soft">
         Already have an account?{" "}

@@ -35,3 +35,14 @@ export function sdkSnippet(endpoint: string, service: string): string {
     "app.use(TracePilot.errorHandler());",
   ].join("\n");
 }
+
+export type KeySetup = "loading" | "no-key" | "all-revoked" | "has-key";
+
+export function keySetup(keys: readonly ApiKeyView[] | undefined): KeySetup {
+  if (!keys) return "loading";
+  if (keys.length === 0) return "no-key";
+  return keys.some((key) => !key.revokedAt) ? "has-key" : "all-revoked";
+}
+
+export const TEST_ERROR_SNIPPET =
+  'TracePilot.captureException(new Error("TracePilot test: it works"));';

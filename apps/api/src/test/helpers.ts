@@ -45,6 +45,7 @@ export interface TestAppOptions {
   corsOrigins?: string[];
   authLimits?: AuthLimitConfig;
   testerIngestEnabled?: boolean;
+  testerSignupEnabled?: boolean;
   demo?: AppDeps["demo"];
 }
 
@@ -60,6 +61,7 @@ export function testApp(db: DataSourceType = unusedDatabase, options: TestAppOpt
       TRUST_PROXY_HOPS: 0,
       AUTH_SECRET: TEST_AUTH_SECRET,
       TESTER_INGEST_ENABLED: options.testerIngestEnabled ?? true,
+      TESTER_SIGNUP_ENABLED: options.testerSignupEnabled ?? true,
     },
     logger: silentLogger,
     db,

@@ -48,6 +48,7 @@ export function createTestDataSource(url = testDatabaseUrl()): DataSource {
 }
 
 const TABLES = [
+  "switches",
   "demo_sessions",
   "events",
   "issue_notes",

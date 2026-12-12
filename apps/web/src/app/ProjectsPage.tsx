@@ -37,7 +37,7 @@ function CreateProject({ blocked }: { blocked: string | null }) {
     onSuccess: async ({ project }) => {
       await queryClient.invalidateQueries({ queryKey: PROJECTS_KEY });
       await queryClient.invalidateQueries({ queryKey: SESSION_KEY });
-      void navigate(`${projectBasePath(project.id)}/settings`);
+      void navigate(`${projectBasePath(project.id)}/setup`);
     },
   });
 

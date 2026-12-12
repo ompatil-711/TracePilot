@@ -1,6 +1,7 @@
 import { Router, type CookieOptions, type Request, type Response } from "express";
 import { z } from "zod";
 import type { AuthLimits } from "../http/rate-limits.js";
+import { AppError } from "../http/errors.js";
 import { validate } from "../http/validate.js";
 import type { AuthService, RequestMeta, Session } from "./auth-service.js";
 
@@ -27,6 +28,7 @@ export function authRouter(
   service: AuthService,
   secureCookies: boolean,
   limits: AuthLimits,
+  signupOpen: () => Promise<boolean>,
 ): Router {
   const router = Router();
   const cookieOptions: CookieOptions = {
@@ -56,6 +58,9 @@ export function authRouter(
 
   router.post("/signup", limits.signup, async (req, res) => {
     const body = validate(signupSchema, req.body);
+    if (!(await signupOpen())) {
+      throw new AppError(503, "SIGNUP_PAUSED", "Signup is switched off for now");
+    }
     sendSession(res, await service.signup(body, metaOf(req)), 201);
   });
 

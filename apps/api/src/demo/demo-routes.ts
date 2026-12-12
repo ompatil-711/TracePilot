@@ -58,7 +58,7 @@ export interface DemoDeps {
   db: DataSource;
   redis: Redis;
   ipKey: Buffer;
-  enabled: boolean;
+  isOpen: () => Promise<boolean>;
   secureCookies: boolean;
   runtime: () => DemoRuntime | undefined;
   limits?: DemoLimits;
@@ -108,7 +108,7 @@ export function demoRouter({
   db,
   redis,
   ipKey,
-  enabled,
+  isOpen,
   secureCookies,
   runtime,
   limits = DEFAULT_DEMO_LIMITS,
@@ -146,8 +146,9 @@ export function demoRouter({
     }
   };
 
-  router.use((_req, _res, next) => {
-    if (!enabled) throw new AppError(503, "DEMO_OFF", "The demo is switched off right now");
+  router.use(async (_req, _res, next) => {
+    if (!(await isOpen()))
+      throw new AppError(503, "DEMO_OFF", "The demo is switched off right now");
     if (!runtime()) throw new AppError(503, "DEMO_NOT_READY", "The demo is not ready yet");
     next();
   });

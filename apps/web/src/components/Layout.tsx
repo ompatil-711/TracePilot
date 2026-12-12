@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet, ScrollRestoration } from "react-router";
-import { useSession } from "../auth/session";
+import { useSession, wasSignedIn } from "../auth/session";
 import { useScrolled } from "../lib/use-reveal";
-import { WakeProvider } from "../wake/WakeProvider";
+import { useWake, WakeProvider } from "../wake/WakeProvider";
 import { Logo } from "./Logo";
 
 const SOURCE = "https://github.com/ompatil-711/TracePilot";
@@ -11,13 +11,27 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? "text-ink" : "text-ink-soft hover:bg-sheet-strong hover:text-ink"
   }`;
 
-function AccountLink() {
-  const session = useSession(false);
-  return session.data ? (
-    <NavLink to="/app" className={navClass}>
-      Projects
+function useSignedIn(): boolean {
+  const { phase } = useWake();
+  const session = useSession(phase === "ready" && wasSignedIn());
+  return Boolean(session.data);
+}
+
+function DashboardLink() {
+  const signedIn = useSignedIn();
+  return (
+    <NavLink
+      to={signedIn ? "/app" : "/demo/overview"}
+      className={(state) => `${navClass(state)} max-[400px]:hidden`}
+    >
+      Dashboard
     </NavLink>
-  ) : (
+  );
+}
+
+function AccountLink() {
+  const signedIn = useSignedIn();
+  return signedIn ? null : (
     <NavLink to="/login" className={navClass}>
       Log in
     </NavLink>
@@ -55,12 +69,7 @@ export function Layout() {
               <NavLink to="/demo" end className={navClass}>
                 Demo
               </NavLink>
-              <NavLink
-                to="/demo/overview"
-                className={(state) => `${navClass(state)} max-[400px]:hidden`}
-              >
-                Dashboard
-              </NavLink>
+              <DashboardLink />
               <a href={SOURCE} className={`${navClass({ isActive: false })} max-sm:hidden`}>
                 GitHub
               </a>
