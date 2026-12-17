@@ -132,7 +132,7 @@ export function IssuesScreen() {
   return (
     <>
       <header className="mb-6">
-        <p className="text-[13px] text-ink-soft">{source.name}</p>
+        {source.kind === "demo" ? <p className="text-[13px] text-ink-soft">{source.name}</p> : null}
         <h1 className="mt-1 text-[clamp(28px,3vw,36px)] text-ink">Issues</h1>
       </header>
       <Hint id="issues">

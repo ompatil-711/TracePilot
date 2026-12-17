@@ -43,6 +43,8 @@ interface TesterRow {
   created_at: Date;
   expires_at: Date | null;
   last_login_at: Date | null;
+  ai_allowed: boolean;
+  ai_consent_at: Date | null;
   projects: number;
   events_today: number;
 }
@@ -50,6 +52,7 @@ interface TesterRow {
 export async function listTesters(db: DataSource) {
   const rows: TesterRow[] = await db.query(
     `SELECT u.id, u.email, u.created_at, u.expires_at, u.last_login_at,
+            u.ai_allowed, u.ai_consent_at,
             count(p.id)::int AS projects,
             coalesce(sum(c.count), 0)::int AS events_today
      FROM users u
@@ -68,6 +71,8 @@ export async function listTesters(db: DataSource) {
     createdAt: row.created_at.toISOString(),
     expiresAt: row.expires_at?.toISOString() ?? null,
     lastLoginAt: row.last_login_at?.toISOString() ?? null,
+    aiAllowed: row.ai_allowed,
+    aiConsentAt: row.ai_consent_at?.toISOString() ?? null,
     projects: row.projects,
     eventsToday: row.events_today,
   }));

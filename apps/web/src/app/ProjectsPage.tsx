@@ -9,18 +9,52 @@ import { projectBasePath } from "../dashboard/source";
 
 export const PROJECTS_KEY = ["project", "list"] as const;
 
-function ProjectRow({ project }: { project: Project }) {
+const ROLE_LABEL: Record<Project["role"], string> = {
+  owner: "Owner",
+  member: "Member",
+  viewer: "Viewer",
+};
+
+function ProjectCard({ project }: { project: Project }) {
+  const nameId = `project-${project.id}-name`;
+  const metaId = `project-${project.id}-meta`;
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-1 py-4">
+    <li>
       <Link
         to={projectBasePath(project.id)}
-        className="min-w-0 flex-1 truncate text-[16px] text-ink hover:underline"
+        aria-labelledby={nameId}
+        aria-describedby={metaId}
+        className="card lift group flex h-full flex-col gap-4 p-5 hover:-translate-y-px sm:p-6"
       >
-        {project.name}
+        <div className="flex items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="grid size-10 shrink-0 place-items-center rounded-md border border-rule-strong bg-sheet-strong text-[15px] text-ink"
+          >
+            {project.name.charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 id={nameId} className="truncate text-[17px] text-ink">
+              {project.name}
+            </h2>
+            <p className="truncate font-mono text-[12px] text-ink-soft">{project.slug}</p>
+          </div>
+          <span
+            aria-hidden="true"
+            className="mt-1 text-[18px] text-ink-soft transition-transform duration-150 group-hover:translate-x-1 group-hover:text-ink"
+          >
+            →
+          </span>
+        </div>
+        <div id={metaId} className="flex flex-wrap gap-2">
+          <span className="pill py-0.5 text-[12px]">{ROLE_LABEL[project.role]}</span>
+          {project.kind === "tester" ? (
+            <span className="pill py-0.5 text-[12px]">Tester project</span>
+          ) : null}
+          <span className="pill py-0.5 text-[12px]">Keeps errors {project.retentionDays} days</span>
+        </div>
+        <p className="mt-auto text-[13px] text-ink-soft group-hover:text-ink">Open dashboard</p>
       </Link>
-      <span className="text-[13px] text-ink-soft">
-        {project.role} · keeps errors {project.retentionDays} days
-      </span>
     </li>
   );
 }
@@ -51,8 +85,16 @@ function CreateProject({ blocked }: { blocked: string | null }) {
   const shown = touched ? problem : null;
 
   return (
-    <form onSubmit={onSubmit} noValidate className="card mt-8 p-5 sm:p-6" aria-label="New project">
+    <form
+      onSubmit={onSubmit}
+      noValidate
+      className="mt-10 rounded-lg border border-dashed border-rule-strong p-5 sm:p-6"
+      aria-label="New project"
+    >
       <h2 className="text-[18px] text-ink">New project</h2>
+      <p className="mt-1 text-[14px] text-ink-soft">
+        Each project has its own issues, API keys and limits.
+      </p>
       {blocked ? (
         <p className="mt-2 text-[14px] text-ink-soft">{blocked}</p>
       ) : (
@@ -108,31 +150,35 @@ export function ProjectsPage() {
 
   return (
     <section className="page py-10 sm:py-14">
-      <header className="mb-6">
+      <header className="mb-8">
         <h1 className="text-[clamp(28px,3vw,36px)] text-ink">Your projects</h1>
         <p className="mt-2 text-[15px] text-ink-soft">
-          Each project has its own issues, API keys and limits.
+          Pick a project to see its issues, or create a new one below.
         </p>
       </header>
-      <section aria-label="Project list" className="card px-5 sm:px-6">
+      <section aria-label="Project list">
         {projects.isPending ? (
-          <div aria-busy="true" aria-label="Loading projects" className="grid gap-3 py-5">
+          <div
+            aria-busy="true"
+            aria-label="Loading projects"
+            className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+          >
             {[0, 1].map((row) => (
-              <div key={row} className="h-10 animate-pulse rounded-md bg-sheet-strong" />
+              <div key={row} className="card h-40 animate-pulse bg-sheet-strong" />
             ))}
           </div>
         ) : projects.isError ? (
-          <div className="py-6">
+          <div className="card p-6">
             <ErrorState error={projects.error} onRetry={() => void projects.refetch()} />
           </div>
         ) : list.length === 0 ? (
-          <p className="py-6 text-[15px] text-ink-soft">
+          <p className="card p-6 text-[15px] text-ink-soft">
             No projects yet. Create one below to get an API key.
           </p>
         ) : (
-          <ul className="divide-y divide-rule">
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {list.map((project) => (
-              <ProjectRow key={project.id} project={project} />
+              <ProjectCard key={project.id} project={project} />
             ))}
           </ul>
         )}

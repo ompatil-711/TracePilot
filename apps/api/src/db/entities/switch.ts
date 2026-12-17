@@ -1,11 +1,11 @@
 import { Check, Column, Entity, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
 import { User } from "./user.js";
 
-export const SWITCH_NAMES = ["demo", "tester_signup", "tester_ingest"] as const;
+export const SWITCH_NAMES = ["demo", "tester_signup", "tester_ingest", "tester_ai"] as const;
 export type SwitchName = (typeof SWITCH_NAMES)[number];
 
 @Entity("switches")
-@Check("switches_name_check", `"name" IN ('demo', 'tester_signup', 'tester_ingest')`)
+@Check("switches_name_check", `"name" IN ('demo', 'tester_signup', 'tester_ingest', 'tester_ai')`)
 export class Switch {
   @PrimaryColumn({ type: "varchar", length: 32 })
   name!: SwitchName;

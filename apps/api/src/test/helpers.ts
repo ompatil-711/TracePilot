@@ -46,6 +46,7 @@ export interface TestAppOptions {
   authLimits?: AuthLimitConfig;
   testerIngestEnabled?: boolean;
   testerSignupEnabled?: boolean;
+  testerAiEnabled?: boolean;
   demo?: AppDeps["demo"];
 }
 
@@ -62,6 +63,7 @@ export function testApp(db: DataSourceType = unusedDatabase, options: TestAppOpt
       AUTH_SECRET: TEST_AUTH_SECRET,
       TESTER_INGEST_ENABLED: options.testerIngestEnabled ?? true,
       TESTER_SIGNUP_ENABLED: options.testerSignupEnabled ?? true,
+      TESTER_AI_ENABLED: options.testerAiEnabled ?? true,
     },
     logger: silentLogger,
     db,

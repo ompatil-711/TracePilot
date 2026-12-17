@@ -34,6 +34,7 @@ export interface AppDeps {
     | "AUTH_SECRET"
     | "TESTER_INGEST_ENABLED"
     | "TESTER_SIGNUP_ENABLED"
+    | "TESTER_AI_ENABLED"
   >;
   logger: Logger;
   db: DataSource;
@@ -63,6 +64,7 @@ export function createApp({
     demo: demo.enabled,
     tester_signup: env.TESTER_SIGNUP_ENABLED,
     tester_ingest: env.TESTER_INGEST_ENABLED,
+    tester_ai: env.TESTER_AI_ENABLED,
   });
   const app = express();
   app.disable("x-powered-by");
@@ -119,7 +121,10 @@ export function createApp({
     ),
   );
   const authenticated = requireAuth(db, keys.jwtKey);
-  app.use("/v1/me", meRouter(db, authenticated));
+  app.use(
+    "/v1/me",
+    meRouter(db, authenticated, () => switches.isOn("tester_ai")),
+  );
   app.use("/v1/projects", projectsRouter(db, authenticated));
   app.use("/v1/admin", adminRouter({ db, queue, switches, requireAuth: authenticated }));
   app.use(

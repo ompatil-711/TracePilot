@@ -12,7 +12,14 @@ import {
 } from "../lib/endpoints";
 import { dateTime, timeAgo } from "../lib/time";
 import { useNow } from "../lib/use-now";
-import { INVITE_DAYS, inviteMessage, queueHealth, SWITCH_TEXT, usedPercent } from "./admin-logic";
+import {
+  INVITE_DAYS,
+  inviteMessage,
+  queueHealth,
+  SWITCH_TEXT,
+  testerAiText,
+  usedPercent,
+} from "./admin-logic";
 
 const LIVE_MS = 15_000;
 const SMALL = "min-h-9 px-3 text-[13px] disabled:opacity-60";
@@ -286,6 +293,7 @@ function InviteRow({ invite, now }: { invite: AdminInvite; now: number }) {
           <p className="mt-0.5 text-[12px] text-ink-soft">
             created {timeAgo(invite.createdAt, now)}
             {invite.status === "unused" ? ` · works until ${dateTime(invite.expiresAt)}` : ""}
+            {invite.aiAllowed ? " · live AI allowed" : ""}
           </p>
         </div>
         {invite.status === "unused" ? (
@@ -308,12 +316,14 @@ function Invites() {
   const queryClient = useQueryClient();
   const now = useNow(30_000);
   const [days, setDays] = useState<number>(7);
+  const [aiAllowed, setAiAllowed] = useState(false);
   const [created, setCreated] = useState<CreatedInvite | null>(null);
   const query = useQuery({ queryKey: ["admin", "invites"], queryFn: adminApi.invites });
   const create = useMutation({
-    mutationFn: () => adminApi.createInvite(days),
+    mutationFn: () => adminApi.createInvite(days, aiAllowed),
     onSuccess: (data) => {
       setCreated(data);
+      setAiAllowed(false);
       return queryClient.invalidateQueries({ queryKey: ["admin", "invites"] });
     },
   });
@@ -353,6 +363,18 @@ function Invites() {
               {create.isPending ? "Creating…" : "Create invite"}
             </button>
           </div>
+          <label className="mt-3 flex items-start gap-2 text-[13px] text-ink-soft">
+            <input
+              type="checkbox"
+              checked={aiAllowed}
+              onChange={(event) => setAiAllowed(event.target.checked)}
+              className="mt-0.5 size-4"
+            />
+            <span>
+              Allow live AI. Only for someone you know is not in the EEA, the UK or Switzerland;
+              they still confirm the terms themselves.
+            </span>
+          </label>
           {create.isError ? <Problem error={create.error} /> : null}
         </form>
       )}
@@ -382,6 +404,10 @@ function TesterRow({ tester, now }: { tester: AdminTester; now: number }) {
     mutationFn: () => adminApi.deleteTester(tester.id),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["admin"] }),
   });
+  const ai = useMutation({
+    mutationFn: () => adminApi.setTesterAi(tester.id, !tester.aiAllowed),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["admin", "testers"] }),
+  });
   const expired = tester.expiresAt !== null && Date.parse(tester.expiresAt) <= now;
   return (
     <li className="py-3 text-[14px]">
@@ -395,9 +421,21 @@ function TesterRow({ tester, now }: { tester: AdminTester; now: number }) {
               ? expired
                 ? "expired, data deleted within the hour"
                 : `data deleted ${dateTime(tester.expiresAt)}`
-              : "never expires"}
+              : "never expires"}{" "}
+            · {testerAiText(tester)}
           </p>
         </div>
+        {confirming ? null : (
+          <button
+            type="button"
+            disabled={ai.isPending}
+            onClick={() => ai.mutate()}
+            aria-label={`${tester.aiAllowed ? "Remove" : "Allow"} live AI for ${tester.email}`}
+            className={`btn btn-secondary ${SMALL}`}
+          >
+            {tester.aiAllowed ? "Remove live AI" : "Allow live AI"}
+          </button>
+        )}
         {confirming ? null : (
           <button
             type="button"
@@ -436,6 +474,7 @@ function TesterRow({ tester, now }: { tester: AdminTester; now: number }) {
         </div>
       ) : null}
       {remove.isError ? <Problem error={remove.error} /> : null}
+      {ai.isError ? <Problem error={ai.error} /> : null}
     </li>
   );
 }

@@ -20,7 +20,9 @@ export function OverviewScreen() {
   return (
     <>
       <header className="mb-8">
-        <p className="text-[13px] text-ink-soft">{source.name} · last 7 days</p>
+        <p className="text-[13px] text-ink-soft">
+          {source.kind === "demo" ? `${source.name} · last 7 days` : "Last 7 days"}
+        </p>
         <h1 className="mt-1 text-[clamp(28px,3vw,36px)] text-ink">Overview</h1>
       </header>
       <Hint id="overview">

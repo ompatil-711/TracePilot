@@ -24,6 +24,7 @@ const envSchema = z.object({
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   TESTER_INGEST_ENABLED: z.stringbool().default(true),
   TESTER_SIGNUP_ENABLED: z.stringbool().default(true),
+  TESTER_AI_ENABLED: z.stringbool().default(false),
   RUN_WORKER: z.stringbool().default(false),
   DEMO_ENABLED: z.stringbool().default(true),
   SELF_REPORT_KEY: z.preprocess(

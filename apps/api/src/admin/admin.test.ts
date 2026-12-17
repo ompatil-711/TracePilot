@@ -64,6 +64,7 @@ const ROUTES: [Method, string][] = [
   ["post", "/invites"],
   ["delete", `/invites/${randomUUID()}`],
   ["get", "/testers"],
+  ["patch", `/testers/${randomUUID()}`],
   ["delete", `/testers/${randomUUID()}`],
   ["get", "/usage"],
   ["get", "/queue"],
@@ -233,7 +234,7 @@ describe("admin switches", () => {
   it("starts with everything on and unlocked", async () => {
     const res = await call("get", "/switches", owner.token);
     expect(res.body).toEqual({
-      switches: ["demo", "tester_signup", "tester_ingest"].map((name) => ({
+      switches: ["demo", "tester_signup", "tester_ingest", "tester_ai"].map((name) => ({
         name,
         enabled: true,
         locked: false,
@@ -285,6 +286,7 @@ describe("admin switches", () => {
         { name: "demo", enabled: false, locked: true },
         { name: "tester_signup", enabled: false, locked: true },
         { name: "tester_ingest", enabled: false, locked: true },
+        { name: "tester_ai", enabled: true, locked: false },
       ],
     });
     expect((await flip("tester_ingest", true, locked)).status).toBe(409);

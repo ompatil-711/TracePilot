@@ -4,6 +4,7 @@ import { z } from "zod";
 import { writeAudit } from "../audit/audit.js";
 import { authOf } from "../auth/require-auth.js";
 import { Invite } from "../db/entities/invite.js";
+import { User } from "../db/entities/user.js";
 import { SWITCH_NAMES } from "../db/entities/switch.js";
 import { conflict, notFound } from "../http/errors.js";
 import { validate } from "../http/validate.js";
@@ -22,6 +23,7 @@ const inviteBody = z
   .strict();
 const inviteParams = z.object({ inviteId: z.uuid() });
 const testerParams = z.object({ userId: z.uuid() });
+const testerBody = z.object({ aiAllowed: z.boolean() }).strict();
 const switchBody = z.object({ name: z.enum(SWITCH_NAMES), enabled: z.boolean() }).strict();
 
 export interface AdminDeps {
@@ -67,6 +69,32 @@ export function adminRouter({ db, queue, switches, requireAuth }: AdminDeps): Ro
 
   router.get("/testers", async (_req, res) => {
     res.json({ testers: await listTesters(db) });
+  });
+
+  router.patch("/testers/:userId", async (req, res) => {
+    const { userId } = validate(testerParams, req.params);
+    const { aiAllowed } = validate(testerBody, req.body);
+    await db.transaction(async (manager) => {
+      const tester = await manager.findOne(User, {
+        where: { id: userId, role: "tester" },
+        lock: { mode: "pessimistic_write" },
+      });
+      if (!tester) throw notFound("Tester not found");
+      if (tester.aiAllowed === aiAllowed) return;
+      await manager.update(
+        User,
+        { id: userId },
+        aiAllowed ? { aiAllowed } : { aiAllowed, aiConsentAt: null },
+      );
+      await writeAudit(manager, {
+        action: aiAllowed ? "tester.ai_allowed" : "tester.ai_removed",
+        actorId: authOf(req).user.id,
+        targetType: "user",
+        targetId: userId,
+      });
+    });
+    const tester = (await listTesters(db)).find((t) => t.id === userId);
+    res.json({ tester });
   });
 
   router.delete("/testers/:userId", async (req, res) => {

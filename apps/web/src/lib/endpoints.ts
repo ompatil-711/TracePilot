@@ -199,8 +199,24 @@ export interface Project {
   role: ProjectRole;
 }
 
+export type AiStatus = "available" | "needs_consent" | "not_allowed" | "switched_off";
+
+export interface AiAccess {
+  status: AiStatus;
+  allowed: boolean;
+  consentAt: string | null;
+}
+
+export interface AiConsent {
+  adult: true;
+  outsideRestrictedRegions: true;
+  testDataOnly: true;
+  googleMayUseData: true;
+}
+
 export interface Me {
   user: PublicUser;
+  ai: AiAccess;
   projects: Project[];
 }
 
@@ -227,6 +243,14 @@ export const authApi = {
     apiRequest<AuthSession>("/v1/auth/signup", { method: "POST", body }),
   logout: () => apiRequest<void>("/v1/auth/logout", { method: "POST" }),
   me: () => apiRequest<Me>("/v1/me", authed),
+};
+
+export const aiApi = {
+  access: () => apiRequest<{ ai: AiAccess }>("/v1/me/ai", authed),
+  consent: (body: AiConsent) =>
+    apiRequest<{ ai: AiAccess }>("/v1/me/ai-consent", { ...authed, method: "POST", body }),
+  withdraw: () =>
+    apiRequest<{ ai: AiAccess }>("/v1/me/ai-consent", { ...authed, method: "DELETE" }),
 };
 
 function projectPath(projectId: string, rest = ""): string {
@@ -280,7 +304,7 @@ export const projectsApi = {
     }),
 };
 
-export type SwitchName = "demo" | "tester_signup" | "tester_ingest";
+export type SwitchName = "demo" | "tester_signup" | "tester_ingest" | "tester_ai";
 
 export interface AdminSwitch {
   name: SwitchName;
@@ -305,6 +329,8 @@ export interface AdminTester {
   createdAt: string;
   expiresAt: string | null;
   lastLoginAt: string | null;
+  aiAllowed: boolean;
+  aiConsentAt: string | null;
   projects: number;
   eventsToday: number;
 }
@@ -343,8 +369,18 @@ export const adminApi = {
   queue: () => apiRequest<AdminQueue>("/v1/admin/queue", authed),
   testers: () => apiRequest<{ testers: AdminTester[] }>("/v1/admin/testers", authed),
   invites: () => apiRequest<{ invites: AdminInvite[] }>("/v1/admin/invites", authed),
-  createInvite: (days: number) =>
-    apiRequest<CreatedInvite>("/v1/admin/invites", { ...authed, method: "POST", body: { days } }),
+  createInvite: (days: number, aiAllowed = false) =>
+    apiRequest<CreatedInvite>("/v1/admin/invites", {
+      ...authed,
+      method: "POST",
+      body: { days, aiAllowed },
+    }),
+  setTesterAi: (userId: string, aiAllowed: boolean) =>
+    apiRequest<{ tester: AdminTester }>(`/v1/admin/testers/${encodeURIComponent(userId)}`, {
+      ...authed,
+      method: "PATCH",
+      body: { aiAllowed },
+    }),
   deleteTester: (userId: string) =>
     apiRequest<void>(`/v1/admin/testers/${encodeURIComponent(userId)}`, {
       ...authed,

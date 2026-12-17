@@ -36,6 +36,7 @@ function open(role: UserRole = "owner") {
     },
   ];
   let testersGone = false;
+  let testerAi = false;
   const user = { id: "u1", email: "me@example.com", role, aiAllowed: false, expiresAt: null };
 
   function answer({ method, path, body }: Call): Response {
@@ -66,6 +67,8 @@ function open(role: UserRole = "owner") {
             createdAt: NOW,
             expiresAt: SOON,
             lastLoginAt: NOW,
+            aiAllowed: testerAi,
+            aiConsentAt: null,
             projects: 1,
             eventsToday: 1,
           },
@@ -95,6 +98,10 @@ function open(role: UserRole = "owner") {
         ...invites,
       ];
       return Response.json({ code: "tpi_SECRETCODE", expiresAt: SOON }, { status: 201 });
+    }
+    if (path === "/v1/admin/testers/t1" && method === "PATCH") {
+      testerAi = (body as { aiAllowed: boolean }).aiAllowed;
+      return Response.json({ tester: {} });
     }
     if (path === "/v1/admin/testers/t1" && method === "DELETE") {
       testersGone = true;
@@ -186,7 +193,7 @@ describe("admin page", () => {
     expect(within(reveal).getByRole("textbox")).toHaveValue("tpi_SECRETCODE");
     expect(
       calls.find((call) => call.method === "POST" && call.path.includes("admin"))?.body,
-    ).toEqual({ days: 3 });
+    ).toEqual({ days: 3, aiAllowed: false });
     await user.click(within(reveal).getByRole("button", { name: "Done" }));
     expect(screen.queryByDisplayValue("tpi_SECRETCODE")).not.toBeInTheDocument();
 
@@ -211,5 +218,30 @@ describe("admin page", () => {
     expect(calls.filter((call) => call.method === "DELETE").map((call) => call.path)).toEqual([
       "/v1/admin/testers/t1",
     ]);
+  });
+
+  it("sends live AI permission with a new invite only when ticked", async () => {
+    const calls = open();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("checkbox", { name: /allow live ai/i }));
+    await user.click(screen.getByRole("button", { name: "Create invite" }));
+    await screen.findByRole("region", { name: "New invite" });
+    expect(
+      calls.find((call) => call.method === "POST" && call.path.includes("admin"))?.body,
+    ).toEqual({ days: 7, aiAllowed: true });
+  });
+
+  it("allows and removes live AI for a tester", async () => {
+    const calls = open();
+    const user = userEvent.setup();
+    expect(await screen.findByText(/live AI not allowed/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Allow live AI for tester@example.com" }));
+    expect(await screen.findByText(/live AI allowed, terms not confirmed yet/)).toBeInTheDocument();
+    expect(
+      calls.find((call) => call.method === "PATCH" && call.path.includes("testers"))?.body,
+    ).toEqual({ aiAllowed: true });
+    expect(
+      screen.getByRole("button", { name: "Remove live AI for tester@example.com" }),
+    ).toBeInTheDocument();
   });
 });

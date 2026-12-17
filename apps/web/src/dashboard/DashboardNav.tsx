@@ -1,8 +1,10 @@
 import { NavLink } from "react-router";
 
 const tabClass = ({ isActive }: { isActive: boolean }) =>
-  `inline-flex min-h-11 items-center border-b-2 px-1 text-[14px] transition-colors duration-150 ${
-    isActive ? "border-ink text-ink" : "border-transparent text-ink-soft hover:text-ink"
+  `inline-flex min-h-11 items-center border-b-2 px-1 text-[14px] whitespace-nowrap transition-colors duration-150 ${
+    isActive
+      ? "border-ok text-ink"
+      : "border-transparent text-ink-soft hover:border-rule-strong hover:text-ink"
   }`;
 
 export interface DashboardTab {

@@ -1,13 +1,34 @@
 {
   "name": "tracepilot-node",
   "version": "0.1.0",
-  "private": true,
-  "description": "Send Node.js errors to TracePilot",
+  "description": "Send Node.js errors to TracePilot: batching, retries, redaction before sending, Express middleware",
+  "keywords": [
+    "error-tracking",
+    "errors",
+    "monitoring",
+    "express",
+    "nodejs",
+    "tracepilot"
+  ],
   "license": "MIT",
+  "author": "Om Patil",
+  "homepage": "https://github.com/ompatil-711/TracePilot#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ompatil-711/TracePilot.git",
+    "directory": "packages/sdk-node"
+  },
+  "bugs": {
+    "url": "https://github.com/ompatil-711/TracePilot/issues"
+  },
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "files": [
     "dist",
-    "!dist/**/*.test.*"
+    "!dist/**/*.test.*",
+    "!dist/test-server.*"
   ],
   "exports": {
     ".": {
@@ -15,16 +36,23 @@
       "default": "./dist/index.js"
     }
   },
+  "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/vendor.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepublishOnly": "npm run build -w @tracepilot/shared -w @tracepilot/pipeline -w tracepilot-node && npm test -w tracepilot-node"
   },
   "dependencies": {
-    "@tracepilot/pipeline": "0.1.0",
-    "@tracepilot/shared": "0.1.0"
+    "zod": "^4.6.7"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   },
   "devDependencies": {
+    "@tracepilot/pipeline": "0.1.0",
+    "@tracepilot/shared": "0.1.0",
     "vitest": "^5.1.2"
   }
 }

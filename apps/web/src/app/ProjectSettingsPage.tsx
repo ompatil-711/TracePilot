@@ -9,6 +9,7 @@ import { timeAgo } from "../lib/time";
 import { useNow } from "../lib/use-now";
 import { projectInfoKey } from "./ProjectLayout";
 import { PROJECTS_KEY } from "./ProjectsPage";
+import { LiveAiPanel } from "./LiveAiPanel";
 import { CreateKeyForm, INPUT, keysQueryKey, NewKeyReveal, Problem } from "./keys";
 import { deleteConfirmed, keyState, sortKeys } from "./settings-logic";
 
@@ -293,12 +294,12 @@ export function ProjectSettingsPage() {
   return (
     <>
       <header className="mb-8">
-        <p className="text-[13px] text-ink-soft">{project.name}</p>
         <h1 className="mt-1 text-[clamp(28px,3vw,36px)] text-ink">Settings</h1>
       </header>
       <div className="grid max-w-3xl gap-6">
         <RenameProject project={project} />
         <ApiKeys project={project} />
+        {project.kind === "tester" ? <LiveAiPanel /> : null}
         <DeleteProject project={project} />
       </div>
     </>

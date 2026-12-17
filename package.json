@@ -14,6 +14,8 @@
     "apps/web"
   ],
   "scripts": {
+    "dev": "npm run dev:db && concurrently -k -n api,worker,web -c blue,magenta,green \"npm run dev -w apps/api\" \"npm run worker -w apps/api\" \"npm run dev -w apps/web\"",
+    "dev:db": "docker compose --env-file .env -f infra/docker-compose.yml up -d --wait",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
@@ -24,11 +26,15 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.20.0",
+    "concurrently": "^10.1.0",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-react-hooks": "^7.1.1",
     "prettier": "^3.10.1",
     "typescript": "~6.0.0",
     "typescript-eslint": "^8.74.0"
+  },
+  "dependencies": {
+    "tracepilot-node": "^0.1.0"
   }
 }

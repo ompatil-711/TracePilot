@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setAccessToken } from "../lib/api";
-import type { ApiKeyView, IssuePage, Me, Project, ProjectStats } from "../lib/endpoints";
+import type { AiAccess, ApiKeyView, IssuePage, Me, Project, ProjectStats } from "../lib/endpoints";
 import { createQueryClient } from "../lib/query-client";
 import { routes } from "../routes";
 
@@ -26,6 +26,7 @@ function project(role: Project["role"] = "owner"): Project {
 function me(role: Project["role"] = "owner"): Me {
   return {
     user: { id: "u1", email: "dev@example.com", role: "owner", aiAllowed: false, expiresAt: null },
+    ai: { status: "available", allowed: true, consentAt: null },
     projects: [project(role)],
   };
 }
@@ -211,6 +212,24 @@ describe("account pages", () => {
     expect(calls.find((c) => c.path === "/v1/projects")?.auth).toBe("Bearer token-1");
   });
 
+  it("shows and hides the password on request", async () => {
+    serve((call) => (call.path === "/v1/auth/refresh" ? unauthorized() : undefined));
+    const user = userEvent.setup();
+    renderAt("/login");
+    const password = await screen.findByLabelText("Password");
+    await user.type(password, "my secret words");
+    expect(password).toHaveAttribute("type", "password");
+
+    const toggle = screen.getByRole("button", { name: "Show password" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await user.click(toggle);
+    expect(password).toHaveAttribute("type", "text");
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(toggle).toHaveTextContent("Hide");
+    await user.click(toggle);
+    expect(password).toHaveAttribute("type", "password");
+  });
+
   it("keeps the login button off until the server is awake", async () => {
     vi.stubGlobal(
       "fetch",
@@ -332,6 +351,69 @@ describe("account pages", () => {
     await user.click(within(reveal).getByRole("button", { name: "I have saved the key" }));
     expect(screen.queryByDisplayValue("tp_live_SECRETVALUE")).not.toBeInTheDocument();
     expect(await screen.findByText("staging")).toBeInTheDocument();
+  });
+
+  it("shows no live AI block on an owner project", async () => {
+    loggedIn();
+    renderAt(`/app/projects/${PROJECT_ID}/settings`);
+    await screen.findByText("production");
+    expect(screen.queryByRole("heading", { name: "Live AI" })).not.toBeInTheDocument();
+  });
+
+  it("lets a tester turn live AI on only after every point is ticked, and off again", async () => {
+    let ai: AiAccess = { status: "needs_consent", allowed: true, consentAt: null };
+    const calls = loggedIn("owner", (call) => {
+      if (call.path === `/v1/projects/${PROJECT_ID}` && call.method === "GET") {
+        return Response.json({ project: { ...project(), kind: "tester" } });
+      }
+      if (call.path === "/v1/me/ai") return Response.json({ ai });
+      if (call.path === "/v1/me/ai-consent" && call.method === "POST") {
+        ai = { status: "available", allowed: true, consentAt: NOW };
+        return Response.json({ ai });
+      }
+      if (call.path === "/v1/me/ai-consent" && call.method === "DELETE") {
+        ai = { status: "needs_consent", allowed: true, consentAt: null };
+        return Response.json({ ai });
+      }
+      return undefined;
+    });
+    const user = userEvent.setup();
+    renderAt(`/app/projects/${PROJECT_ID}/settings`);
+
+    const turnOn = await screen.findByRole("button", { name: "Turn on live AI" });
+    const boxes = screen.getAllByRole("checkbox");
+    expect(boxes).toHaveLength(4);
+    for (const box of boxes.slice(0, 3)) await user.click(box);
+    expect(turnOn).toBeDisabled();
+    await user.click(boxes[3] as HTMLElement);
+    expect(turnOn).toBeEnabled();
+    await user.click(turnOn);
+
+    expect(await screen.findByText(/live AI is on for your account/i)).toBeInTheDocument();
+    expect(calls.find((c) => c.path === "/v1/me/ai-consent")?.body).toEqual({
+      adult: true,
+      outsideRestrictedRegions: true,
+      testDataOnly: true,
+      googleMayUseData: true,
+    });
+
+    await user.click(screen.getByRole("button", { name: "Turn off live AI" }));
+    expect(await screen.findByRole("button", { name: "Turn on live AI" })).toBeDisabled();
+  });
+
+  it("tells a tester without permission that live AI is not available", async () => {
+    loggedIn("owner", (call) => {
+      if (call.path === `/v1/projects/${PROJECT_ID}` && call.method === "GET") {
+        return Response.json({ project: { ...project(), kind: "tester" } });
+      }
+      if (call.path === "/v1/me/ai") {
+        return Response.json({ ai: { status: "not_allowed", allowed: false, consentAt: null } });
+      }
+      return undefined;
+    });
+    renderAt(`/app/projects/${PROJECT_ID}/settings`);
+    expect(await screen.findByText(/not available for this account/i)).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
   it("asks before revoking a key", async () => {

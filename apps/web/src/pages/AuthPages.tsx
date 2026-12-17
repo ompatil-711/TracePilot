@@ -38,6 +38,8 @@ function Field({
   error,
   help,
 }: FieldProps) {
+  const isPassword = type === "password";
+  const [shown, setShown] = useState(false);
   const describedBy = [help ? `${id}-help` : null, error ? `${id}-error` : null]
     .filter(Boolean)
     .join(" ");
@@ -46,17 +48,33 @@ function Field({
       <label htmlFor={id} className="block text-[13px] text-ink-soft">
         {label}
       </label>
-      <input
-        id={id}
-        type={type}
-        value={value}
-        autoComplete={autoComplete}
-        maxLength={maxLength}
-        onChange={(event) => onChange(event.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy || undefined}
-        className={INPUT}
-      />
+      <div className="relative">
+        <input
+          id={id}
+          type={isPassword && shown ? "text" : type}
+          value={value}
+          autoComplete={autoComplete}
+          maxLength={maxLength}
+          onChange={(event) => onChange(event.target.value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy || undefined}
+          spellCheck={isPassword ? false : undefined}
+          autoCapitalize={isPassword ? "off" : undefined}
+          className={isPassword ? `${INPUT} pr-20` : INPUT}
+        />
+        {isPassword ? (
+          <button
+            type="button"
+            onClick={() => setShown((current) => !current)}
+            aria-pressed={shown}
+            aria-controls={id}
+            aria-label="Show password"
+            className="absolute top-1/2 right-1.5 mt-0.5 h-8 -translate-y-1/2 rounded px-3 text-[13px] text-ink-soft hover:text-ink"
+          >
+            {shown ? "Hide" : "Show"}
+          </button>
+        ) : null}
+      </div>
       {help ? (
         <p id={`${id}-help`} className="mt-1 text-[12px] text-ink-soft">
           {help}

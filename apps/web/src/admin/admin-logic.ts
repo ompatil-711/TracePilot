@@ -16,7 +16,19 @@ export const SWITCH_TEXT: Record<SwitchName, { label: string; whenOff: string }>
     label: "Tester events",
     whenOff: "Errors sent by tester projects are refused. Your own projects keep working.",
   },
+  tester_ai: {
+    label: "Tester live AI",
+    whenOff:
+      "No tester can use live AI, even with permission and consent. Your own AI keeps working.",
+  },
 };
+
+export function testerAiText(tester: { aiAllowed: boolean; aiConsentAt: string | null }): string {
+  if (!tester.aiAllowed) return "live AI not allowed";
+  return tester.aiConsentAt
+    ? "live AI allowed, terms confirmed"
+    : "live AI allowed, terms not confirmed yet";
+}
 
 export function usedPercent(events: number, limit: number): number {
   if (limit <= 0) return 0;

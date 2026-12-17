@@ -132,7 +132,6 @@ export function ProjectSetupPage() {
   return (
     <>
       <header className="mb-8">
-        <p className="text-[13px] text-ink-soft">{project.name}</p>
         <h1 className="mt-1 text-[clamp(28px,3vw,36px)] text-ink">Set up your app</h1>
         <p className="mt-2 max-w-2xl text-[15px] text-ink-soft">
           Three steps for a Node.js app on Express. Your first error shows up here as soon as it
@@ -147,7 +146,7 @@ export function ProjectSetupPage() {
           <p>Install the package:</p>
           <Code>npm install tracepilot-node</Code>
           <p className="mt-2 text-[13px]">
-            Not on npm yet. Until it is published, install the packed files you were given.
+            Node.js 20 or newer. Keep the key in an environment variable, never in your code.
           </p>
           <p className="mt-4">
             Then start it before your routes, and add the error handler after them:
