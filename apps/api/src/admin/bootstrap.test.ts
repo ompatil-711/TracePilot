@@ -54,7 +54,7 @@ describe("createInviteCode", () => {
   it("stores only the hash, and the code works for one signup", async () => {
     await createOwner(db, { email: "om@example.com", password: PASSWORD });
     const { code, expiresAt } = await createInviteCode(db, { days: 3, aiAllowed: true });
-    expect(code).toMatch(/^tpi_[A-Za-z0-9_-]{24}$/);
+    expect(code).toMatch(/^tpi_[0-9a-f]{32}$/);
     expect(expiresAt.getTime() - Date.now()).toBeGreaterThan(2.9 * 24 * 60 * 60 * 1000);
 
     const stored = await db.getRepository(Invite).findOneByOrFail({ codeHash: sha256Hex(code) });

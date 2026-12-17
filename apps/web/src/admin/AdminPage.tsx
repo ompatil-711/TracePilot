@@ -233,14 +233,16 @@ function Queue() {
 }
 
 function InviteReveal({ created, onDone }: { created: CreatedInvite; onDone: () => void }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"code" | "message" | null>(null);
 
-  async function copy() {
+  async function copy(what: "code" | "message") {
     try {
-      await navigator.clipboard.writeText(inviteMessage(window.location.origin, created.code));
-      setCopied(true);
+      await navigator.clipboard.writeText(
+        what === "code" ? created.code : inviteMessage(window.location.origin, created.code),
+      );
+      setCopied(what);
     } catch {
-      setCopied(false);
+      setCopied(null);
     }
   }
 
@@ -262,8 +264,11 @@ function InviteReveal({ created, onDone }: { created: CreatedInvite; onDone: () 
       />
       <p className="mt-2 text-[13px] text-ink-soft">Works until {dateTime(created.expiresAt)}.</p>
       <div className="mt-4 flex flex-wrap gap-3">
-        <button type="button" onClick={() => void copy()} className="btn btn-secondary">
-          {copied ? "Copied" : "Copy invite message"}
+        <button type="button" onClick={() => void copy("code")} className="btn btn-secondary">
+          {copied === "code" ? "Code copied" : "Copy code"}
+        </button>
+        <button type="button" onClick={() => void copy("message")} className="btn btn-secondary">
+          {copied === "message" ? "Message copied" : "Copy invite message"}
         </button>
         <button type="button" onClick={onDone} className="btn btn-primary">
           Done

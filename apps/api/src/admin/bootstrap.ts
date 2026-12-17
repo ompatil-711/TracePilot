@@ -1,7 +1,8 @@
+import { randomBytes } from "node:crypto";
 import type { DataSource } from "typeorm";
 import { z } from "zod";
 import { writeAudit } from "../audit/audit.js";
-import { hashPassword, randomToken, sha256Hex } from "../auth/crypto.js";
+import { hashPassword, sha256Hex } from "../auth/crypto.js";
 import { Invite } from "../db/entities/invite.js";
 import { User } from "../db/entities/user.js";
 
@@ -53,7 +54,7 @@ export async function createInviteCode(
   const owner = await db.getRepository(User).findOneBy({ role: "owner" });
   if (!owner) throw new Error("Create the owner account first");
 
-  const code = `tpi_${randomToken(18)}`;
+  const code = `tpi_${randomBytes(16).toString("hex")}`;
   const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
   await db.transaction(async (manager) => {
     const invite = manager.create(Invite, {

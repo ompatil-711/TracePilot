@@ -191,6 +191,9 @@ describe("admin page", () => {
 
     const reveal = await screen.findByRole("region", { name: "New invite" });
     expect(within(reveal).getByRole("textbox")).toHaveValue("tpi_SECRETCODE");
+    await user.click(within(reveal).getByRole("button", { name: "Copy code" }));
+    expect(await navigator.clipboard.readText()).toBe("tpi_SECRETCODE");
+    expect(within(reveal).getByRole("button", { name: "Code copied" })).toBeInTheDocument();
     expect(
       calls.find((call) => call.method === "POST" && call.path.includes("admin"))?.body,
     ).toEqual({ days: 3, aiAllowed: false });
