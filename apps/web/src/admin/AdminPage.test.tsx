@@ -35,6 +35,7 @@ function open(role: UserRole = "owner") {
       usedBy: "tester@example.com",
     },
   ];
+  let testersGone = false;
   const user = { id: "u1", email: "me@example.com", role, aiAllowed: false, expiresAt: null };
 
   function answer({ method, path, body }: Call): Response {
@@ -56,6 +57,7 @@ function open(role: UserRole = "owner") {
       });
     }
     if (path === "/v1/admin/testers") {
+      if (testersGone) return Response.json({ testers: [] });
       return Response.json({
         testers: [
           {
@@ -93,6 +95,10 @@ function open(role: UserRole = "owner") {
         ...invites,
       ];
       return Response.json({ code: "tpi_SECRETCODE", expiresAt: SOON }, { status: 201 });
+    }
+    if (path === "/v1/admin/testers/t1" && method === "DELETE") {
+      testersGone = true;
+      return new Response(null, { status: 204 });
     }
     if (path === "/v1/admin/invites/i-new" && method === "DELETE") {
       invites = invites.filter((invite) => invite.id !== "i-new");
@@ -189,5 +195,21 @@ describe("admin page", () => {
       expect(screen.queryByText("Not used yet")).not.toBeInTheDocument();
     });
     expect(screen.getByText("Used by tester@example.com")).toBeInTheDocument();
+  });
+
+  it("deletes a tester only after a second, explicit yes", async () => {
+    const calls = open();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Delete now" }));
+    const confirm = screen.getByRole("group", { name: "Delete tester@example.com" });
+    await user.click(within(confirm).getByRole("button", { name: "Keep" }));
+    expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Delete now" }));
+    await user.click(screen.getByRole("button", { name: "Yes, delete" }));
+    expect(await screen.findByText("No testers yet.")).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === "DELETE").map((call) => call.path)).toEqual([
+      "/v1/admin/testers/t1",
+    ]);
   });
 });

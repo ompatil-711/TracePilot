@@ -4,10 +4,13 @@ import type { Logger } from "pino";
 import type { DataSource } from "typeorm";
 import { findDemoProject } from "../demo/demo-project.js";
 import { resetDemo } from "../demo/demo-reset.js";
+import { deleteExpiredTesters } from "../admin/tester-cleanup.js";
 
 export const MAINTENANCE_QUEUE = "maintenance";
 export const DEMO_RESET_JOB = "demo-reset";
 export const DEMO_RESET_PATTERN = "0 3 * * *";
+export const TESTER_CLEANUP_JOB = "tester-cleanup";
+export const TESTER_CLEANUP_PATTERN = "15 * * * *";
 
 export interface MaintenanceDeps {
   db: DataSource;
@@ -23,6 +26,11 @@ export interface Maintenance {
 }
 
 export async function runMaintenanceJob(db: DataSource, logger: Logger, name: string) {
+  if (name === TESTER_CLEANUP_JOB) {
+    const deleted = await deleteExpiredTesters(db);
+    if (deleted > 0) logger.info({ deleted }, "Expired testers deleted");
+    return;
+  }
   if (name !== DEMO_RESET_JOB) return;
   const project = await findDemoProject(db);
   if (!project) return;
@@ -41,6 +49,11 @@ export async function startMaintenance({
     DEMO_RESET_JOB,
     { pattern: DEMO_RESET_PATTERN, tz: "UTC" },
     { name: DEMO_RESET_JOB, opts: { removeOnComplete: 10, removeOnFail: 20 } },
+  );
+  await queue.upsertJobScheduler(
+    TESTER_CLEANUP_JOB,
+    { pattern: TESTER_CLEANUP_PATTERN, tz: "UTC" },
+    { name: TESTER_CLEANUP_JOB, opts: { removeOnComplete: 10, removeOnFail: 20 } },
   );
   const worker = new Worker(
     MAINTENANCE_QUEUE,

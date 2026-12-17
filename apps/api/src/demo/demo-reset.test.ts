@@ -13,6 +13,8 @@ import { silentLogger, TEST_QUEUE_PREFIX } from "../test/helpers.js";
 import {
   DEMO_RESET_JOB,
   DEMO_RESET_PATTERN,
+  TESTER_CLEANUP_JOB,
+  TESTER_CLEANUP_PATTERN,
   runMaintenanceJob,
   startMaintenance,
 } from "../worker/maintenance.js";
@@ -137,7 +139,7 @@ describe("maintenance", SEED_TIMEOUT, () => {
     expect(await db.getRepository(Issue).countBy({ projectId })).toBe(SEED_PLAN.length);
   });
 
-  it("schedules the nightly reset once, however often it starts", async () => {
+  it("schedules the nightly reset and tester cleanup once each, however often it starts", async () => {
     const connection = createRedis(testRedisUrl(), { forWorker: true });
     const first = await startMaintenance({
       db,
@@ -153,8 +155,13 @@ describe("maintenance", SEED_TIMEOUT, () => {
       prefix: TEST_QUEUE_PREFIX,
     });
     const schedulers = await second.queue.getJobSchedulers();
-    expect(schedulers).toHaveLength(1);
-    expect(schedulers[0]).toMatchObject({ key: DEMO_RESET_JOB, pattern: DEMO_RESET_PATTERN });
+    expect(schedulers).toHaveLength(2);
+    expect(schedulers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ key: DEMO_RESET_JOB, pattern: DEMO_RESET_PATTERN }),
+        expect.objectContaining({ key: TESTER_CLEANUP_JOB, pattern: TESTER_CLEANUP_PATTERN }),
+      ]),
+    );
     await second.queue.obliterate({ force: true });
     await second.close();
     await connection.quit();

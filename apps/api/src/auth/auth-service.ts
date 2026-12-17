@@ -5,6 +5,7 @@ import { Invite } from "../db/entities/invite.js";
 import { RefreshToken } from "../db/entities/refresh-token.js";
 import { User } from "../db/entities/user.js";
 import { AppError, conflict, unauthorized } from "../http/errors.js";
+import { countActiveTesters, MAX_ACTIVE_TESTERS } from "../admin/tester-cleanup.js";
 import {
   hashIp,
   hashPassword,
@@ -102,6 +103,11 @@ export class AuthService {
 
         if (await manager.existsBy(User, { email })) {
           throw conflict("An account with this email already exists");
+        }
+
+        await manager.query("SELECT pg_advisory_xact_lock(hashtext('tracepilot:tester-signup'))");
+        if ((await countActiveTesters(manager)) >= MAX_ACTIVE_TESTERS) {
+          throw new AppError(403, "TESTER_LIMIT", "All tester places are taken right now");
         }
 
         const user = manager.create(User, {

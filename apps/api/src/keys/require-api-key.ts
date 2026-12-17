@@ -3,6 +3,7 @@ import { IsNull, type DataSource } from "typeorm";
 import { sha256Hex } from "../auth/crypto.js";
 import { ApiKey } from "../db/entities/api-key.js";
 import type { ProjectKind } from "../db/entities/project.js";
+import type { User } from "../db/entities/user.js";
 import { AppError } from "../http/errors.js";
 import { looksLikeApiKey } from "./api-key-format.js";
 
@@ -24,6 +25,10 @@ declare module "express-serve-static-core" {
 const invalidKey = () =>
   new AppError(401, "INVALID_API_KEY", "The API key is missing or not valid");
 
+function isExpiredOwner(user: User | null | undefined): boolean {
+  return !user || (user.expiresAt !== null && user.expiresAt <= new Date());
+}
+
 export function requireApiKey(db: DataSource): RequestHandler {
   return async (req, _res, next) => {
     const raw = req.headers[API_KEY_HEADER];
@@ -31,9 +36,12 @@ export function requireApiKey(db: DataSource): RequestHandler {
 
     const key = await db.getRepository(ApiKey).findOne({
       where: { keyHash: sha256Hex(raw), revokedAt: IsNull() },
-      relations: { project: true },
+      relations: { project: { createdBy: true } },
     });
     if (!key?.project) throw invalidKey();
+    if (key.project.kind === "tester" && isExpiredOwner(key.project.createdBy)) {
+      throw new AppError(403, "ACCOUNT_EXPIRED", "This tester account has expired");
+    }
 
     const now = Date.now();
     if (!key.lastUsedAt || now - key.lastUsedAt.getTime() > LAST_USED_EVERY_MS) {

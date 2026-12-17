@@ -7,7 +7,7 @@ import { Project, type ProjectKind } from "../db/entities/project.js";
 import { generateApiKey } from "../keys/api-key-format.js";
 import { jobIdFor } from "../queue/events-queue.js";
 import { createTestDataSource, resetDatabase } from "../test/database.js";
-import { errorOf, testApp, testQueue } from "../test/helpers.js";
+import { createUser, errorOf, testApp, testQueue } from "../test/helpers.js";
 import { utcDay } from "./counters.js";
 
 let db: DataSource;
@@ -28,10 +28,22 @@ beforeEach(async () => {
   await testQueue().queue.obliterate({ force: true });
 });
 
-async function projectWithKey(kind: ProjectKind = "owner") {
-  const project = await db
-    .getRepository(Project)
-    .save({ name: `P ${kind}`, slug: `p-${randomUUID().slice(0, 8)}`, kind });
+async function projectWithKey(kind: ProjectKind = "owner", testerExpiresAt?: Date) {
+  const creator =
+    kind === "tester"
+      ? await createUser(db, {
+          email: `t-${randomUUID().slice(0, 8)}@example.com`,
+          password: "a-long-enough-password",
+          role: "tester",
+          expiresAt: testerExpiresAt ?? new Date(Date.now() + 86_400_000),
+        })
+      : null;
+  const project = await db.getRepository(Project).save({
+    name: `P ${kind}`,
+    slug: `p-${randomUUID().slice(0, 8)}`,
+    kind,
+    createdById: creator?.id ?? null,
+  });
   const key = generateApiKey();
   await db.getRepository(ApiKey).save({
     projectId: project.id,
@@ -186,6 +198,20 @@ describe("ingest limits", () => {
     const { key } = await projectWithKey("owner");
     await setCounter("testers", 1000);
     expect((await send(key, { events: [event()] })).status).toBe(202);
+  });
+
+  it("refuses a key whose tester account has expired", async () => {
+    const { project, key } = await projectWithKey("tester", new Date(Date.now() - 1000));
+    const res = await send(key, { events: [event()] });
+    expect(res.status).toBe(403);
+    expect(errorOf(res).code).toBe("ACCOUNT_EXPIRED");
+    expect(await counter(`project:${project.id}`)).toBe(0);
+  });
+
+  it("refuses a tester key whose project has no owner left", async () => {
+    const { project, key } = await projectWithKey("tester");
+    await db.getRepository(Project).update({ id: project.id }, { createdById: null });
+    expect((await send(key, { events: [event()] })).status).toBe(403);
   });
 
   it("can switch tester ingest off", async () => {

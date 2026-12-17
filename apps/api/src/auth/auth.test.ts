@@ -98,6 +98,30 @@ describe("signup", () => {
     expect(invite.usedAt).toBeNull();
   });
 
+  it("refuses a new tester once 10 are active, and expired testers do not count", async () => {
+    for (let i = 0; i < 10; i += 1) {
+      await createUser(db, {
+        email: `active${i}@example.com`,
+        password: PASSWORD,
+        role: "tester",
+        expiresAt: new Date(Date.now() + 86_400_000),
+      });
+    }
+    const full = await signup("eleventh@example.com", "full-code-123");
+    expect(full.status).toBe(403);
+    expect(errorOf(full).code).toBe("TESTER_LIMIT");
+    const invite = await db.getRepository(Invite).findOneByOrFail({ createdById: owner.id });
+    expect(invite.usedAt).toBeNull();
+
+    await db
+      .getRepository(User)
+      .update({ email: "active0@example.com" }, { expiresAt: new Date(Date.now() - 1000) });
+    const res = await request(app)
+      .post("/v1/auth/signup")
+      .send({ inviteCode: "full-code-123", email: "eleventh@example.com", password: PASSWORD });
+    expect(res.status).toBe(201);
+  });
+
   it("refuses a short password", async () => {
     await createInvite(db, { code: "short-pw-123", createdById: owner.id });
     const res = await request(app)

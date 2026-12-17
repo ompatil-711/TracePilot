@@ -64,6 +64,7 @@ const ROUTES: [Method, string][] = [
   ["post", "/invites"],
   ["delete", `/invites/${randomUUID()}`],
   ["get", "/testers"],
+  ["delete", `/testers/${randomUUID()}`],
   ["get", "/usage"],
   ["get", "/queue"],
   ["get", "/switches"],

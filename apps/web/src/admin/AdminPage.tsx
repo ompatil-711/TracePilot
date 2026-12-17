@@ -3,7 +3,13 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Problem } from "../app/keys";
 import { useSession } from "../auth/session";
 import { ErrorState } from "../dashboard/ErrorState";
-import { adminApi, type AdminInvite, type AdminSwitch, type CreatedInvite } from "../lib/endpoints";
+import {
+  adminApi,
+  type AdminInvite,
+  type AdminSwitch,
+  type AdminTester,
+  type CreatedInvite,
+} from "../lib/endpoints";
 import { dateTime, timeAgo } from "../lib/time";
 import { useNow } from "../lib/use-now";
 import { INVITE_DAYS, inviteMessage, queueHealth, SWITCH_TEXT, usedPercent } from "./admin-logic";
@@ -369,32 +375,88 @@ function Invites() {
   );
 }
 
+function TesterRow({ tester, now }: { tester: AdminTester; now: number }) {
+  const queryClient = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const remove = useMutation({
+    mutationFn: () => adminApi.deleteTester(tester.id),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["admin"] }),
+  });
+  const expired = tester.expiresAt !== null && Date.parse(tester.expiresAt) <= now;
+  return (
+    <li className="py-3 text-[14px]">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-ink">{tester.email}</p>
+          <p className="mt-0.5 text-[12px] text-ink-soft">
+            {tester.eventsToday} {tester.eventsToday === 1 ? "event" : "events"} today ·{" "}
+            {tester.projects === 0 ? "no project yet" : "has a project"} ·{" "}
+            {tester.expiresAt
+              ? expired
+                ? "expired, data deleted within the hour"
+                : `data deleted ${dateTime(tester.expiresAt)}`
+              : "never expires"}
+          </p>
+        </div>
+        {confirming ? null : (
+          <button
+            type="button"
+            onClick={() => setConfirming(true)}
+            className={`btn btn-danger ${SMALL}`}
+          >
+            Delete now
+          </button>
+        )}
+      </div>
+      {confirming ? (
+        <div
+          role="group"
+          aria-label={`Delete ${tester.email}`}
+          className="mt-2 flex flex-wrap items-center gap-3"
+        >
+          <p className="text-[13px] text-ink-soft">
+            Delete this account, its project, keys and errors? This cannot be undone.
+          </p>
+          <button
+            type="button"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate()}
+            className={`btn btn-danger ${SMALL}`}
+          >
+            {remove.isPending ? "Deleting…" : "Yes, delete"}
+          </button>
+          <button
+            type="button"
+            disabled={remove.isPending}
+            onClick={() => setConfirming(false)}
+            className={`btn ${SMALL}`}
+          >
+            Keep
+          </button>
+        </div>
+      ) : null}
+      {remove.isError ? <Problem error={remove.error} /> : null}
+    </li>
+  );
+}
+
 function Testers() {
   const now = useNow(30_000);
   const query = useQuery({ queryKey: ["admin", "testers"], queryFn: adminApi.testers });
   return (
-    <Panel title="Testers" lead="People who signed up with an invite.">
+    <Panel
+      title="Testers"
+      lead="People who signed up with an invite. At most 10 at a time; each account and its data are deleted after 7 days."
+    >
       <Loaded query={query}>
         {({ testers }) =>
           testers.length === 0 ? (
             <p className="text-[14px] text-ink-soft">No testers yet.</p>
           ) : (
             <ul aria-label="Testers" className="divide-y divide-rule">
-              {testers.map((tester) => {
-                const expired = tester.expiresAt !== null && Date.parse(tester.expiresAt) <= now;
-                return (
-                  <li key={tester.id} className="py-3 text-[14px]">
-                    <p className="truncate text-ink">{tester.email}</p>
-                    <p className="mt-0.5 text-[12px] text-ink-soft">
-                      {tester.eventsToday} {tester.eventsToday === 1 ? "event" : "events"} today ·{" "}
-                      {tester.projects === 0 ? "no project yet" : "has a project"} ·{" "}
-                      {tester.expiresAt
-                        ? `${expired ? "expired" : "expires"} ${dateTime(tester.expiresAt)}`
-                        : "never expires"}
-                    </p>
-                  </li>
-                );
-              })}
+              {testers.map((tester) => (
+                <TesterRow key={tester.id} tester={tester} now={now} />
+              ))}
             </ul>
           )
         }

@@ -11,6 +11,7 @@ import type { EventsQueue } from "../queue/events-queue.js";
 import { listInvites, listTesters, queueStatus, usageToday } from "./admin-queries.js";
 import { createInviteCode } from "./bootstrap.js";
 import { requireOwner } from "./require-owner.js";
+import { deleteTester } from "./tester-cleanup.js";
 import type { Switches } from "./switches.js";
 
 const inviteBody = z
@@ -20,6 +21,7 @@ const inviteBody = z
   })
   .strict();
 const inviteParams = z.object({ inviteId: z.uuid() });
+const testerParams = z.object({ userId: z.uuid() });
 const switchBody = z.object({ name: z.enum(SWITCH_NAMES), enabled: z.boolean() }).strict();
 
 export interface AdminDeps {
@@ -65,6 +67,14 @@ export function adminRouter({ db, queue, switches, requireAuth }: AdminDeps): Ro
 
   router.get("/testers", async (_req, res) => {
     res.json({ testers: await listTesters(db) });
+  });
+
+  router.delete("/testers/:userId", async (req, res) => {
+    const { userId } = validate(testerParams, req.params);
+    const actorId = authOf(req).user.id;
+    const deleted = await db.transaction((manager) => deleteTester(manager, userId, actorId));
+    if (!deleted) throw notFound("Tester not found");
+    res.status(204).end();
   });
 
   router.get("/usage", async (_req, res) => {

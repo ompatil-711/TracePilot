@@ -345,6 +345,11 @@ export const adminApi = {
   invites: () => apiRequest<{ invites: AdminInvite[] }>("/v1/admin/invites", authed),
   createInvite: (days: number) =>
     apiRequest<CreatedInvite>("/v1/admin/invites", { ...authed, method: "POST", body: { days } }),
+  deleteTester: (userId: string) =>
+    apiRequest<void>(`/v1/admin/testers/${encodeURIComponent(userId)}`, {
+      ...authed,
+      method: "DELETE",
+    }),
   cancelInvite: (inviteId: string) =>
     apiRequest<void>(`/v1/admin/invites/${encodeURIComponent(inviteId)}`, {
       ...authed,
