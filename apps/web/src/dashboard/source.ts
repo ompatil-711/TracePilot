@@ -8,7 +8,10 @@ import {
   type IssueNote,
   type IssuePage,
   type IssueQuery,
+  type ExplainResult,
+  type ExplainState,
   type ProjectStats,
+  type SimilarResult,
   type StatusChange,
 } from "../lib/endpoints";
 
@@ -20,6 +23,9 @@ export interface DashboardSource {
   stats: () => Promise<ProjectStats>;
   issues: (query?: IssueQuery) => Promise<IssuePage>;
   issue: (issueId: string) => Promise<IssueDetail>;
+  similar?: (issueId: string) => Promise<SimilarResult>;
+  explainState?: (issueId: string) => Promise<ExplainState>;
+  explain?: (issueId: string) => Promise<ExplainResult>;
   canAct: boolean;
   hints: boolean;
   noteMax: number;
@@ -38,6 +44,8 @@ export const demoSource: DashboardSource = {
   stats: demoApi.stats,
   issues: (query) => demoApi.issues(query),
   issue: demoApi.issue,
+  similar: demoApi.similar,
+  explainState: demoApi.explainState,
   canAct: true,
   hints: true,
   noteMax: 500,
@@ -61,6 +69,9 @@ export function projectSource(project: Project): DashboardSource {
     stats: () => projectsApi.stats(id),
     issues: (query) => projectsApi.issues(id, query),
     issue: (issueId) => projectsApi.issue(id, issueId),
+    similar: (issueId) => projectsApi.similar(id, issueId),
+    explainState: (issueId) => projectsApi.explainState(id, issueId),
+    explain: (issueId) => projectsApi.explain(id, issueId),
     canAct: project.role !== "viewer",
     hints: false,
     noteMax: PROJECT_NOTE_MAX,

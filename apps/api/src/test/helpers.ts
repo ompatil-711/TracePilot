@@ -48,6 +48,9 @@ export interface TestAppOptions {
   testerSignupEnabled?: boolean;
   testerAiEnabled?: boolean;
   demo?: AppDeps["demo"];
+  llm?: AppDeps["llm"];
+  scheduleEmbed?: AppDeps["scheduleEmbed"];
+  explainPerWindow?: number;
 }
 
 export function testApp(db: DataSourceType = unusedDatabase, options: TestAppOptions = {}) {
@@ -68,6 +71,9 @@ export function testApp(db: DataSourceType = unusedDatabase, options: TestAppOpt
     logger: silentLogger,
     db,
     demo: options.demo,
+    llm: options.llm,
+    scheduleEmbed: options.scheduleEmbed,
+    explainPerWindow: options.explainPerWindow ?? 1000,
   });
 }
 

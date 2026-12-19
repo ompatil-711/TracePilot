@@ -21,10 +21,18 @@ interface IssueDetailViewProps {
   now: number;
   actions?: ReactNode;
   timeline?: ReactNode;
+  related?: ReactNode;
   notes?: ReactNode;
 }
 
-export function IssueDetailView({ detail, now, actions, timeline, notes }: IssueDetailViewProps) {
+export function IssueDetailView({
+  detail,
+  now,
+  actions,
+  timeline,
+  related,
+  notes,
+}: IssueDetailViewProps) {
   const { issue, latestEvent: event, recentEvents } = detail;
   const context = event ? Object.entries(event.context) : [];
   const tags = event ? Object.entries(event.tags) : [];
@@ -156,6 +164,8 @@ export function IssueDetailView({ detail, now, actions, timeline, notes }: Issue
       ) : (
         <p className="text-[14px] text-ink-soft">No events are stored for this issue yet.</p>
       )}
+
+      {related}
 
       {notes}
     </article>

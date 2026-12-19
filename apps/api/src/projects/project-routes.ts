@@ -9,7 +9,7 @@ import { Project } from "../db/entities/project.js";
 import { User } from "../db/entities/user.js";
 import { conflict } from "../http/errors.js";
 import { validate } from "../http/validate.js";
-import { issuesRouter } from "../issues/issue-routes.js";
+import { issuesRouter, type IssueAiOptions } from "../issues/issue-routes.js";
 import { projectStats } from "../issues/stats.js";
 import { keysRouter } from "../keys/key-routes.js";
 import { projectAccessOf, requireProjectRole } from "./access.js";
@@ -43,7 +43,11 @@ function slugFor(projectName: string): string {
   return `${base || "project"}-${randomBytes(3).toString("hex")}`;
 }
 
-export function projectsRouter(db: DataSource, requireAuth: RequestHandler): Router {
+export function projectsRouter(
+  db: DataSource,
+  requireAuth: RequestHandler,
+  ai: IssueAiOptions = {},
+): Router {
   const router = Router();
   router.use(requireAuth);
 
@@ -144,7 +148,7 @@ export function projectsRouter(db: DataSource, requireAuth: RequestHandler): Rou
   });
 
   router.use("/:id/keys", keysRouter(db));
-  router.use("/:id/issues", issuesRouter(db));
+  router.use("/:id/issues", issuesRouter(db, ai));
 
   return router;
 }

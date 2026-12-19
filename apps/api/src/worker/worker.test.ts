@@ -64,6 +64,7 @@ describe("processEvent", () => {
   it("creates an issue and an event", async () => {
     const result = await processEvent(db, jobFor(makeEvent()));
     expect(result.inserted).toBe(true);
+    expect(result.created).toBe(true);
     const issue = await onlyIssue();
     expect(issue.eventCount).toBe(1);
     expect(issue.title).toBe("TypeError: Cannot read properties of undefined (reading 'id')");
@@ -76,6 +77,7 @@ describe("processEvent", () => {
     await processEvent(db, job);
     const again = await processEvent(db, job);
     expect(again.inserted).toBe(false);
+    expect(again.created).toBe(false);
     expect((await onlyIssue()).eventCount).toBe(1);
     expect(await db.getRepository(ErrorEvent).count()).toBe(1);
   });

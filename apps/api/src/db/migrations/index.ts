@@ -5,6 +5,7 @@ import { EventsProjectTimeIndex1796745600000 } from "./1796745600000-EventsProje
 import { IssueNotes1796749200000 } from "./1796749200000-IssueNotes.js";
 import { Switches1797068706574 } from "./1797068706574-Switches.js";
 import { TesterAiSwitch1797500000000 } from "./1797500000000-TesterAiSwitch.js";
+import { AiLayer1797700000000 } from "./1797700000000-AiLayer.js";
 
 export const migrations = [
   InitialSchema1796443662335,
@@ -14,4 +15,5 @@ export const migrations = [
   IssueNotes1796749200000,
   Switches1797068706574,
   TesterAiSwitch1797500000000,
+  AiLayer1797700000000,
 ];

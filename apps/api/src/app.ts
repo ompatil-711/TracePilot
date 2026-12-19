@@ -1,3 +1,4 @@
+import type { LlmProvider } from "@tracepilot/ai";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
@@ -23,6 +24,7 @@ import { requestLogger } from "./http/request-logger.js";
 import { ingestRouter } from "./ingest/ingest-routes.js";
 import { meRouter } from "./me/me-routes.js";
 import { projectsRouter } from "./projects/project-routes.js";
+import type { EmbedScheduler } from "./queue/ai-queue.js";
 import type { EventsQueue } from "./queue/events-queue.js";
 
 export interface AppDeps {
@@ -47,6 +49,9 @@ export interface AppDeps {
     limits?: DemoLimits;
   };
   onUnexpectedError?: UnexpectedErrorHook;
+  scheduleEmbed?: EmbedScheduler | undefined;
+  llm?: LlmProvider | undefined;
+  explainPerWindow?: number;
 }
 
 export function createApp({
@@ -58,6 +63,9 @@ export function createApp({
   authLimits = DEFAULT_AUTH_LIMITS,
   demo = { enabled: false, runtime: () => undefined },
   onUnexpectedError,
+  scheduleEmbed,
+  llm,
+  explainPerWindow,
 }: AppDeps) {
   const keys = deriveKeys(env.AUTH_SECRET);
   const switches = createSwitches(db, {
@@ -125,7 +133,15 @@ export function createApp({
     "/v1/me",
     meRouter(db, authenticated, () => switches.isOn("tester_ai")),
   );
-  app.use("/v1/projects", projectsRouter(db, authenticated));
+  app.use(
+    "/v1/projects",
+    projectsRouter(db, authenticated, {
+      scheduleEmbed,
+      llm,
+      testerAiOn: () => switches.isOn("tester_ai"),
+      explainPerWindow,
+    }),
+  );
   app.use("/v1/admin", adminRouter({ db, queue, switches, requireAuth: authenticated }));
   app.use(
     "/v1/demo",

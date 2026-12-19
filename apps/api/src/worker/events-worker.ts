@@ -2,6 +2,7 @@ import { UnrecoverableError, Worker } from "bullmq";
 import type { Redis } from "ioredis";
 import type { Logger } from "pino";
 import type { DataSource } from "typeorm";
+import type { EmbedScheduler } from "../queue/ai-queue.js";
 import { EVENTS_QUEUE, type IngestJob } from "../queue/events-queue.js";
 import { InvalidJobError, processEvent } from "./process-event.js";
 
@@ -13,6 +14,7 @@ export interface WorkerDeps {
   concurrency?: number;
   lockDuration?: number;
   stalledInterval?: number;
+  scheduleEmbed?: EmbedScheduler | undefined;
 }
 
 export function startEventsWorker({
@@ -23,6 +25,7 @@ export function startEventsWorker({
   concurrency = 5,
   lockDuration = 30_000,
   stalledInterval = 30_000,
+  scheduleEmbed,
 }: WorkerDeps): Worker<IngestJob, void, "event"> {
   const worker = new Worker<IngestJob, void, "event">(
     EVENTS_QUEUE,
@@ -33,6 +36,17 @@ export function startEventsWorker({
           { jobId: job.id, issueId: result.issueId, inserted: result.inserted },
           "Event processed",
         );
+        if (result.created && scheduleEmbed) {
+          await scheduleEmbed(result.issueId).catch((error: unknown) => {
+            logger.warn(
+              {
+                issueId: result.issueId,
+                reason: error instanceof Error ? error.message : "unknown",
+              },
+              "Could not schedule embedding",
+            );
+          });
+        }
       } catch (error) {
         if (error instanceof InvalidJobError) throw new UnrecoverableError(error.message);
         throw error;

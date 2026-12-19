@@ -77,3 +77,24 @@ describe("production database safety", () => {
     expect(loadEnv({ ...base, SELF_REPORT_KEY: "" }).SELF_REPORT_KEY).toBeUndefined();
   });
 });
+
+describe("AI settings", () => {
+  it("keeps AI off by default", () => {
+    const env = loadEnv(base);
+    expect(env.AI_PROVIDER).toBe("off");
+    expect(env.GEMINI_API_KEY).toBeUndefined();
+  });
+
+  it("needs a Gemini key when the provider is gemini", () => {
+    expect(() => loadEnv({ ...base, AI_PROVIDER: "gemini" })).toThrow(/GEMINI_API_KEY/);
+    expect(() => loadEnv({ ...base, AI_PROVIDER: "gemini", GEMINI_API_KEY: "" })).toThrow(
+      /GEMINI_API_KEY/,
+    );
+    const env = loadEnv({ ...base, AI_PROVIDER: "gemini", GEMINI_API_KEY: "x".repeat(39) });
+    expect(env.AI_PROVIDER).toBe("gemini");
+  });
+
+  it("rejects an unknown provider", () => {
+    expect(() => loadEnv({ ...base, AI_PROVIDER: "openai" })).toThrow(/AI_PROVIDER/);
+  });
+});

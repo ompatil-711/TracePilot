@@ -9,3 +9,6 @@ CLAUDE.md
 docs/PROGRESS.md
 docs/PLAN_UPDATES.md
 docs/LEARNING.md
+
+# generated AI results for the demo (written by npm run demo:ai)
+apps/api/data/

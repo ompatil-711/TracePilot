@@ -8,6 +8,7 @@ export const MAX_CLOCK_SKEW_MS = 60 * 60 * 1000;
 export interface ProcessResult {
   inserted: boolean;
   issueId: string;
+  created: boolean;
 }
 
 export class InvalidJobError extends Error {
@@ -33,12 +34,14 @@ export async function processEvent(db: DataSource, job: IngestJob): Promise<Proc
   const print = fingerprint(job.projectId, event);
 
   return db.transaction(async (manager) => {
-    await manager.query(
+    const createdRows: { id: string }[] = await manager.query(
       `INSERT INTO issues (project_id, fingerprint, title, type, culprit, level, first_seen, last_seen)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
-       ON CONFLICT (project_id, fingerprint) DO NOTHING`,
+       ON CONFLICT (project_id, fingerprint) DO NOTHING
+       RETURNING id`,
       [job.projectId, print, issueTitle(event), event.type, culprit(event), event.level, when],
     );
+    const created = createdRows.length === 1;
     const issues: { id: string }[] = await manager.query(
       "SELECT id FROM issues WHERE project_id = $1 AND fingerprint = $2 FOR UPDATE",
       [job.projectId, print],
@@ -68,7 +71,7 @@ export async function processEvent(db: DataSource, job: IngestJob): Promise<Proc
         event.release ?? null,
       ],
     );
-    if (inserted.length === 0) return { inserted: false, issueId };
+    if (inserted.length === 0) return { inserted: false, issueId, created };
 
     await manager.query(
       `UPDATE issues SET
@@ -82,6 +85,6 @@ export async function processEvent(db: DataSource, job: IngestJob): Promise<Proc
        WHERE id = $1`,
       [issueId, when],
     );
-    return { inserted: true, issueId };
+    return { inserted: true, issueId, created };
   });
 }

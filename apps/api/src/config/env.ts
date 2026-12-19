@@ -1,3 +1,4 @@
+import { AI_PROVIDERS } from "@tracepilot/ai";
 import { z } from "zod";
 
 const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
@@ -35,11 +36,25 @@ const envSchema = z.object({
       .optional(),
   ),
   RENDER_GIT_COMMIT: z.string().max(100).optional(),
+  AI_PROVIDER: z.enum(AI_PROVIDERS).default("off"),
+  AI_EMBED_MODEL: z.string().min(1).max(100).default("gemini-embedding-001"),
+  AI_LLM_MODEL: z.string().min(1).max(100).default("gemini-3.5-flash"),
+  GEMINI_API_KEY: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().min(20).max(200).optional(),
+  ),
 });
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 const productionSafeEnv = envSchema.superRefine((env, ctx) => {
+  if (env.AI_PROVIDER === "gemini" && !env.GEMINI_API_KEY) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["GEMINI_API_KEY"],
+      message: "AI_PROVIDER=gemini needs GEMINI_API_KEY",
+    });
+  }
   if (env.NODE_ENV !== "production") return;
   const url = new URL(env.DATABASE_URL);
   const sslMode = url.searchParams.get("sslmode");

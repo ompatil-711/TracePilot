@@ -4,10 +4,12 @@ import { Link, useParams } from "react-router";
 import { isUnauthorized } from "../auth/auth-logic";
 import { DemoGate } from "../dashboard/DemoGate";
 import { ErrorState } from "../dashboard/ErrorState";
+import { ExplainPanel } from "../dashboard/ExplainPanel";
 import { Hint } from "../dashboard/Hint";
 import { IssueActions } from "../dashboard/IssueActions";
 import { IssueNotes } from "../dashboard/IssueNotes";
 import { IssueTimeline } from "../dashboard/IssueTimeline";
+import { SimilarIssues } from "../dashboard/SimilarIssues";
 import { useSource } from "../dashboard/source";
 import { demoProblem } from "../demo/demo-logic";
 import { IssueDetailView } from "../issues/IssueDetailView";
@@ -85,6 +87,12 @@ export function IssueScreen() {
           now={now}
           actions={<IssueActions issue={issue} />}
           timeline={timeline ? <IssueTimeline timeline={timeline} now={now} /> : null}
+          related={
+            <>
+              <ExplainPanel issueId={issue.id} now={now} />
+              <SimilarIssues issueId={issue.id} now={now} />
+            </>
+          }
           notes={<IssueNotes issueId={issue.id} notes={notes ?? []} now={now} />}
         />
       </>

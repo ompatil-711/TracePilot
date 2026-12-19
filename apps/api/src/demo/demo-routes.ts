@@ -1,3 +1,5 @@
+import { getDemoExplainState } from "../ai/explain-issue.js";
+import { findSimilarIssues } from "../ai/similar-issues.js";
 import { Router, type CookieOptions, type RequestHandler } from "express";
 import type { Redis } from "ioredis";
 import type { TracePilotClient } from "tracepilot-node";
@@ -197,6 +199,16 @@ export function demoRouter({
   router.get("/issues/:issueId", requireDemo, async (req, res) => {
     const { issueId } = validate(issueParams, req.params);
     res.json(await getIssueDetail(db, demoOf(req).projectId, issueId));
+  });
+
+  router.get("/issues/:issueId/similar", requireDemo, async (req, res) => {
+    const { issueId } = validate(issueParams, req.params);
+    res.json(await findSimilarIssues(db, demoOf(req).projectId, issueId));
+  });
+
+  router.get("/issues/:issueId/explain", requireDemo, async (req, res) => {
+    const { issueId } = validate(issueParams, req.params);
+    res.json(await getDemoExplainState(db, demoOf(req).projectId, issueId));
   });
 
   router.patch("/issues/:issueId", requireDemo, actionLimit, async (req, res) => {

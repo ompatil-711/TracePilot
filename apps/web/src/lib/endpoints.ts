@@ -115,6 +115,58 @@ export interface IssueDetail {
   recentEvents: EventSummary[];
 }
 
+export interface SimilarIssue {
+  id: string;
+  title: string;
+  type: string;
+  culprit: string | null;
+  level: string;
+  status: IssueStatus;
+  lastSeen: string;
+  eventCount: number;
+  similarity: number;
+  resolution: string | null;
+}
+
+export interface SimilarResult {
+  embedded: boolean;
+  minSimilarity: number;
+  similar: SimilarIssue[];
+}
+
+export type ExplainAvailability =
+  "available" | "off" | "demo" | "missing" | "not_allowed" | "needs_consent" | "switched_off";
+
+export interface Explanation {
+  basis: "past_issues" | "generic";
+  summary: string;
+  likelyCause: string;
+  suggestedFixes: string[];
+  confidence: "low" | "medium" | "high";
+  citations: { issueId: string; title: string; why: string }[];
+}
+
+export interface ExplanationView {
+  id: string;
+  model: string;
+  promptVersion: string;
+  pregenerated: boolean;
+  createdAt: string;
+  explanation: Explanation;
+}
+
+export interface ExplainState {
+  availability: ExplainAvailability;
+  explanation: ExplanationView | null;
+  stale: boolean;
+}
+
+export interface ExplainResult {
+  explanation: ExplanationView;
+  cached: boolean;
+  droppedCitations: number;
+}
+
 export interface StatusChange {
   status: IssueStatus;
   note?: string;
@@ -159,6 +211,10 @@ export const demoApi = {
   stats: () => apiRequest<ProjectStats>("/v1/demo/stats"),
   issue: (issueId: string) =>
     apiRequest<IssueDetail>(`/v1/demo/issues/${encodeURIComponent(issueId)}`),
+  similar: (issueId: string) =>
+    apiRequest<SimilarResult>(`/v1/demo/issues/${encodeURIComponent(issueId)}/similar`),
+  explainState: (issueId: string) =>
+    apiRequest<ExplainState>(`/v1/demo/issues/${encodeURIComponent(issueId)}/explain`),
   setStatus: (issueId: string, change: StatusChange) =>
     apiRequest<{ issue: Issue }>(`/v1/demo/issues/${encodeURIComponent(issueId)}`, {
       method: "PATCH",
@@ -277,6 +333,21 @@ export const projectsApi = {
     apiRequest<IssueDetail>(
       projectPath(projectId, `/issues/${encodeURIComponent(issueId)}`),
       authed,
+    ),
+  similar: (projectId: string, issueId: string) =>
+    apiRequest<SimilarResult>(
+      projectPath(projectId, `/issues/${encodeURIComponent(issueId)}/similar`),
+      authed,
+    ),
+  explainState: (projectId: string, issueId: string) =>
+    apiRequest<ExplainState>(
+      projectPath(projectId, `/issues/${encodeURIComponent(issueId)}/explain`),
+      authed,
+    ),
+  explain: (projectId: string, issueId: string) =>
+    apiRequest<ExplainResult>(
+      projectPath(projectId, `/issues/${encodeURIComponent(issueId)}/explain`),
+      { ...authed, method: "POST" },
     ),
   setStatus: (projectId: string, issueId: string, change: StatusChange) =>
     apiRequest<{ issue: Issue }>(projectPath(projectId, `/issues/${encodeURIComponent(issueId)}`), {

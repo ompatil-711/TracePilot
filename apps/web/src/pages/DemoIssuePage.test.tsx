@@ -176,6 +176,65 @@ describe("DemoIssuePage", () => {
     );
   });
 
+  it("shows the saved AI answer and similar issues, with no way to call the AI", async () => {
+    const calls = serve(({ path }) => {
+      if (path === ISSUE_PATH) return Response.json(FULL);
+      if (path === `${ISSUE_PATH}/explain`) {
+        return Response.json({
+          availability: "demo",
+          stale: false,
+          explanation: {
+            id: "x1",
+            model: "gemini-3.5-flash",
+            promptVersion: "explain-v2",
+            pregenerated: true,
+            createdAt: "2026-12-19T10:00:00.000Z",
+            explanation: {
+              basis: "past_issues",
+              summary: "The login error copies the request body into its message.",
+              likelyCause: "The handler builds the message from the raw body.",
+              suggestedFixes: ["Build the message without the body."],
+              confidence: "medium",
+              citations: [],
+            },
+          },
+        });
+      }
+      if (path === `${ISSUE_PATH}/similar`) {
+        return Response.json({
+          embedded: true,
+          minSimilarity: 0.85,
+          similar: [
+            {
+              id: "22222222-2222-4222-8222-222222222222",
+              title: "LoginError: session expired",
+              type: "LoginError",
+              culprit: null,
+              level: "error",
+              status: "resolved",
+              lastSeen: new Date().toISOString(),
+              eventCount: 3,
+              similarity: 0.9,
+              resolution: "Refreshed the session first.",
+            },
+          ],
+        });
+      }
+      return undefined;
+    });
+    renderAt(`/demo/issues/${ISSUE_ID}`);
+
+    const panel = await screen.findByRole("region", { name: "AI explanation" });
+    expect(await within(panel).findByText("Pre-generated")).toBeInTheDocument();
+    expect(within(panel).getByText(/visitors never trigger an AI call/)).toBeInTheDocument();
+    expect(within(panel).queryByRole("button")).not.toBeInTheDocument();
+    const similar = screen.getByRole("region", { name: "Similar issues" });
+    expect(await within(similar).findByText("90% match")).toBeInTheDocument();
+    expect(calls.some((call) => call.method === "POST" && call.path.endsWith("/explain"))).toBe(
+      false,
+    );
+  });
+
   it("shows the 14-day timeline and the notes", async () => {
     serve(({ path }) => (path === ISSUE_PATH ? Response.json(FULL) : undefined));
     renderAt(`/demo/issues/${ISSUE_ID}`);

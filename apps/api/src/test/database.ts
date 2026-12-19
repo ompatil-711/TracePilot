@@ -51,6 +51,7 @@ const TABLES = [
   "switches",
   "demo_sessions",
   "events",
+  "ai_explanations",
   "issue_notes",
   "issues",
   "audit_log",

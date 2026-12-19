@@ -4,7 +4,18 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setAccessToken } from "../lib/api";
-import type { AiAccess, ApiKeyView, IssuePage, Me, Project, ProjectStats } from "../lib/endpoints";
+import type {
+  AiAccess,
+  ApiKeyView,
+  ExplainState,
+  ExplanationView,
+  IssueDetail,
+  IssuePage,
+  Me,
+  Project,
+  ProjectStats,
+  SimilarResult,
+} from "../lib/endpoints";
 import { createQueryClient } from "../lib/query-client";
 import { routes } from "../routes";
 
@@ -483,5 +494,213 @@ describe("account pages", () => {
         name: "Dashboard",
       }),
     ).toHaveAttribute("href", "/demo/overview");
+  });
+});
+
+describe("similar issues panel", () => {
+  const issue = FIRST.issues[0]!;
+  const detail: IssueDetail = {
+    issue,
+    timeline: [],
+    releases: [],
+    notes: [],
+    latestEvent: null,
+    recentEvents: [],
+  };
+  const twinId = "77777777-7777-4777-8777-777777777777";
+  const issueBase = `/v1/projects/${PROJECT_ID}/issues/${issue.id}`;
+
+  function withSimilar(result: SimilarResult) {
+    return loggedIn("viewer", (call) => {
+      if (call.path === `${issueBase}/similar`) return Response.json(result);
+      if (call.path === `${issueBase}/explain`) {
+        return Response.json({ availability: "off", explanation: null, stale: false });
+      }
+      if (call.path === issueBase) return Response.json(detail);
+      return undefined;
+    });
+  }
+
+  it("lists close matches with how they were fixed, linking to each issue", async () => {
+    const calls = withSimilar({
+      embedded: true,
+      minSimilarity: 0.85,
+      similar: [
+        {
+          id: twinId,
+          title: "TypeError: cart total is NaN",
+          type: "TypeError",
+          culprit: null,
+          level: "error",
+          status: "resolved",
+          lastSeen: NOW,
+          eventCount: 3,
+          similarity: 0.968,
+          resolution: "Guard against an empty cart.",
+        },
+      ],
+    });
+    renderAt(`/app/projects/${PROJECT_ID}/issues/${issue.id}`);
+    const panel = await screen.findByRole("region", { name: "Similar issues" });
+    expect(await within(panel).findByText("96% match")).toBeInTheDocument();
+    expect(within(panel).getByText("Guard against an empty cart.")).toBeInTheDocument();
+    expect(within(panel).getByRole("link", { name: /cart total is NaN/ })).toHaveAttribute(
+      "href",
+      `/app/projects/${PROJECT_ID}/issues/${twinId}`,
+    );
+    expect(calls.find((c) => c.path === `${issueBase}/similar`)?.auth).toBe("Bearer token-1");
+  });
+
+  it("explains an empty panel when the issue has not been read by AI", async () => {
+    withSimilar({ embedded: false, minSimilarity: 0.85, similar: [] });
+    renderAt(`/app/projects/${PROJECT_ID}/issues/${issue.id}`);
+    const panel = await screen.findByRole("region", { name: "Similar issues" });
+    expect(
+      await within(panel).findByText(/once TracePilot.s AI has read this issue/),
+    ).toBeInTheDocument();
+  });
+
+  it("says when nothing close was found", async () => {
+    withSimilar({ embedded: true, minSimilarity: 0.85, similar: [] });
+    renderAt(`/app/projects/${PROJECT_ID}/issues/${issue.id}`);
+    const panel = await screen.findByRole("region", { name: "Similar issues" });
+    expect(await within(panel).findByText(/no close match/i)).toBeInTheDocument();
+  });
+});
+
+describe("AI explanation panel", () => {
+  const issue = FIRST.issues[0]!;
+  const detail: IssueDetail = {
+    issue,
+    timeline: [],
+    releases: [],
+    notes: [],
+    latestEvent: null,
+    recentEvents: [],
+  };
+  const twinId = "77777777-7777-4777-8777-777777777777";
+  const issueBase = `/v1/projects/${PROJECT_ID}/issues/${issue.id}`;
+  const page = `/app/projects/${PROJECT_ID}/issues/${issue.id}`;
+  const saved: ExplanationView = {
+    id: "88888888-8888-4888-8888-888888888888",
+    model: "gemini-3.5-flash",
+    promptVersion: "explain-v1",
+    pregenerated: false,
+    createdAt: NOW,
+    explanation: {
+      basis: "past_issues",
+      summary: "The test error was thrown on purpose.",
+      likelyCause: "The setup page sent a test event.",
+      suggestedFixes: ["Nothing to fix; resolve the issue."],
+      confidence: "high",
+      citations: [{ issueId: twinId, title: "Error: older test", why: "Same test error." }],
+    },
+  };
+
+  function withExplain(
+    role: Project["role"],
+    initial: ExplainState,
+    post: () => Response = () =>
+      Response.json({ explanation: saved, cached: false, droppedCitations: 0 }),
+  ) {
+    return loggedIn(role, (call) => {
+      if (call.path === `${issueBase}/explain`) {
+        return call.method === "POST" ? post() : Response.json(initial);
+      }
+      if (call.path === `${issueBase}/similar`) {
+        return Response.json({ embedded: false, minSimilarity: 0.85, similar: [] });
+      }
+      if (call.path === issueBase) return Response.json(detail);
+      return undefined;
+    });
+  }
+
+  it("asks the AI on click and shows the answer with its sources", async () => {
+    const calls = withExplain("owner", {
+      availability: "available",
+      explanation: null,
+      stale: false,
+    });
+    const user = userEvent.setup();
+    renderAt(page);
+    const panel = await screen.findByRole("region", { name: "AI explanation" });
+    await user.click(await within(panel).findByRole("button", { name: "Explain with AI" }));
+
+    expect(await within(panel).findByText(saved.explanation.summary)).toBeInTheDocument();
+    expect(within(panel).getByText("high confidence")).toBeInTheDocument();
+    expect(within(panel).getByRole("link", { name: "Error: older test" })).toHaveAttribute(
+      "href",
+      `/app/projects/${PROJECT_ID}/issues/${twinId}`,
+    );
+    expect(within(panel).queryByRole("button")).not.toBeInTheDocument();
+    expect(
+      calls.filter((c) => c.method === "POST" && c.path === `${issueBase}/explain`),
+    ).toHaveLength(1);
+  });
+
+  it("shows a saved answer to a viewer, marks it outdated, and offers no button", async () => {
+    withExplain("viewer", { availability: "available", explanation: saved, stale: true });
+    renderAt(page);
+    const panel = await screen.findByRole("region", { name: "AI explanation" });
+    expect(await within(panel).findByText(saved.explanation.summary)).toBeInTheDocument();
+    expect(within(panel).getByText(/changed after this answer/)).toBeInTheDocument();
+    expect(within(panel).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("shows AI text as plain text, never as HTML or links", async () => {
+    const hostile: ExplanationView = {
+      ...saved,
+      explanation: {
+        basis: "generic",
+        summary: "<img src=x onerror=alert(1)> Nothing is wrong.",
+        likelyCause: "<script>alert(1)</script>",
+        suggestedFixes: ["[click me](javascript:alert(1))"],
+        confidence: "low",
+        citations: [],
+      },
+    };
+    withExplain("viewer", { availability: "available", explanation: hostile, stale: false });
+    renderAt(page);
+    const panel = await screen.findByRole("region", { name: "AI explanation" });
+    expect(await within(panel).findByText(hostile.explanation.summary)).toBeInTheDocument();
+    expect(within(panel).getByText("[click me](javascript:alert(1))")).toBeInTheDocument();
+    expect(panel.querySelector("img, script")).toBeNull();
+    expect(within(panel).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(panel).getByText(/these are generic checks/)).toBeInTheDocument();
+    expect(within(panel).getByRole("heading", { name: "Generic checks" })).toBeInTheDocument();
+  });
+
+  it("keeps the issue page working when AI is off on the server", async () => {
+    withExplain("owner", { availability: "off", explanation: null, stale: false });
+    renderAt(page);
+    expect(await screen.findByRole("heading", { name: issue.title })).toBeInTheDocument();
+    const panel = await screen.findByRole("region", { name: "AI explanation" });
+    expect(await within(panel).findByText("AI is turned off on this server.")).toBeInTheDocument();
+    expect(within(panel).queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /notes/i })).toBeInTheDocument();
+  });
+
+  it("explains why AI cannot be used", async () => {
+    withExplain("owner", { availability: "needs_consent", explanation: null, stale: false });
+    renderAt(page);
+    const panel = await screen.findByRole("region", { name: "AI explanation" });
+    expect(await within(panel).findByText(/needs your consent/)).toBeInTheDocument();
+    expect(within(panel).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("shows the server's message when the daily limit is used up", async () => {
+    withExplain("owner", { availability: "available", explanation: null, stale: false }, () =>
+      Response.json(
+        {
+          error: { code: "AI_LIMIT", message: "Today's AI limit is used up. Try again tomorrow." },
+        },
+        { status: 429 },
+      ),
+    );
+    const user = userEvent.setup();
+    renderAt(page);
+    const panel = await screen.findByRole("region", { name: "AI explanation" });
+    await user.click(await within(panel).findByRole("button", { name: "Explain with AI" }));
+    expect(await within(panel).findByRole("alert")).toHaveTextContent(/limit/i);
   });
 });

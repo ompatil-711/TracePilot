@@ -19,6 +19,8 @@ export type IssueStatus = (typeof ISSUE_STATUSES)[number];
 @Check("issues_status_check", `"status" IN ('open', 'resolved', 'ignored')`)
 @Check("issues_level_check", `"level" IN ('error', 'warning', 'info')`)
 @Check("issues_event_count_check", `"event_count" >= 0`)
+@Check("issues_embedding_model_check", `("embedding" IS NULL) = ("embedding_model" IS NULL)`)
+@Index("issues_embedding_hnsw_idx", { synchronize: false })
 export class Issue {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
@@ -65,4 +67,16 @@ export class Issue {
 
   @Column({ name: "resolution_note", type: "text", nullable: true })
   resolutionNote!: string | null;
+
+  @Column({ type: "vector", length: 768, nullable: true, select: false })
+  embedding?: string | null;
+
+  @Column({ name: "embedding_model", type: "varchar", length: 100, nullable: true })
+  embeddingModel!: string | null;
+
+  @Column({ name: "embedding_hash", type: "char", length: 64, nullable: true })
+  embeddingHash!: string | null;
+
+  @Column({ name: "embedded_at", type: "timestamptz", nullable: true })
+  embeddedAt!: Date | null;
 }

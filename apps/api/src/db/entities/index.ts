@@ -1,3 +1,4 @@
+import { AiExplanation } from "./ai-explanation.js";
 import { ApiKey } from "./api-key.js";
 import { AuditLog } from "./audit-log.js";
 import { DemoSession } from "./demo-session.js";
@@ -13,6 +14,7 @@ import { UsageCounter } from "./usage-counter.js";
 import { User } from "./user.js";
 
 export {
+  AiExplanation,
   ApiKey,
   AuditLog,
   DemoSession,
@@ -42,4 +44,5 @@ export const entities = [
   DemoSession,
   IssueNote,
   Switch,
+  AiExplanation,
 ];

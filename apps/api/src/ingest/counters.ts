@@ -18,9 +18,12 @@ export function utcDay(now = new Date()): string {
   return now.toISOString().slice(0, 10);
 }
 
-export async function reserveDaily(
+export type UsageKind = "events" | "explain" | "embed";
+
+export async function reserveUsage(
   manager: EntityManager,
   scope: string,
+  kind: UsageKind,
   amount: number,
   cap: number,
   day = utcDay(),
@@ -28,12 +31,22 @@ export async function reserveDaily(
   if (amount > cap) return false;
   const rows: unknown[] = await manager.query(
     `INSERT INTO usage_counters (scope, kind, day, count)
-     VALUES ($1, 'events', $2, $3)
+     VALUES ($1, $2, $3, $4)
      ON CONFLICT (scope, kind, day)
      DO UPDATE SET count = usage_counters.count + EXCLUDED.count
-     WHERE usage_counters.count + EXCLUDED.count <= $4
+     WHERE usage_counters.count + EXCLUDED.count <= $5
      RETURNING count`,
-    [scope, day, amount, cap],
+    [scope, kind, day, amount, cap],
   );
   return rows.length === 1;
+}
+
+export function reserveDaily(
+  manager: EntityManager,
+  scope: string,
+  amount: number,
+  cap: number,
+  day = utcDay(),
+): Promise<boolean> {
+  return reserveUsage(manager, scope, "events", amount, cap, day);
 }

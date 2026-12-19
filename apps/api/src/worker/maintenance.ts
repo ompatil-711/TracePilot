@@ -3,6 +3,7 @@ import type { Redis } from "ioredis";
 import type { Logger } from "pino";
 import type { DataSource } from "typeorm";
 import { findDemoProject } from "../demo/demo-project.js";
+import { applyDemoAiFile } from "../demo/demo-ai.js";
 import { resetDemo } from "../demo/demo-reset.js";
 import { deleteExpiredTesters } from "../admin/tester-cleanup.js";
 
@@ -35,7 +36,8 @@ export async function runMaintenanceJob(db: DataSource, logger: Logger, name: st
   const project = await findDemoProject(db);
   if (!project) return;
   const result = await resetDemo(db, project.id);
-  logger.info(result, "Demo project reset");
+  const ai = await applyDemoAiFile(db, project.id);
+  logger.info({ ...result, aiAnswers: ai.explanations }, "Demo project reset");
 }
 
 export async function startMaintenance({

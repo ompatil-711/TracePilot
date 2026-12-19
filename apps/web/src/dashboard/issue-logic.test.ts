@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../lib/api";
 import type { IssueNote } from "../lib/endpoints";
-import { actionProblem, dateLabels, noteAuthor, noteProblem, statusActions } from "./issue-logic";
+import {
+  actionProblem,
+  dateLabels,
+  explainBlocker,
+  matchLabel,
+  noteAuthor,
+  noteProblem,
+  statusActions,
+} from "./issue-logic";
 
 describe("dateLabels", () => {
   it("labels days oldest first and ends with today", () => {
@@ -54,5 +62,23 @@ describe("noteAuthor", () => {
     };
     expect(noteAuthor(note)).toBe("Team member (you)");
     expect(noteAuthor({ ...note, author: "demo", mine: false })).toBe("Demo visitor");
+  });
+});
+
+describe("matchLabel", () => {
+  it("shows similarity as a whole percent without rounding up", () => {
+    expect(matchLabel(0.968)).toBe("96% match");
+    expect(matchLabel(1)).toBe("100% match");
+    expect(matchLabel(1.2)).toBe("100% match");
+    expect(matchLabel(-0.1)).toBe("0% match");
+  });
+});
+
+describe("explainBlocker", () => {
+  it("lets the user ask only when AI is available", () => {
+    expect(explainBlocker("available")).toBeNull();
+    for (const reason of ["off", "demo", "needs_consent", "not_allowed", "switched_off"] as const) {
+      expect(explainBlocker(reason)).toMatch(/\w/);
+    }
   });
 });

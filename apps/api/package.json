@@ -22,9 +22,12 @@
     "worker": "tsx watch --env-file-if-exists=../../.env src/worker-main.ts",
     "start:worker": "node dist/worker-main.js",
     "seed:events": "tsx --env-file-if-exists=../../.env src/scripts/seed-events.ts",
-    "demo:reset": "tsx --env-file-if-exists=../../.env src/scripts/demo-reset.ts"
+    "demo:reset": "tsx --env-file-if-exists=../../.env src/scripts/demo-reset.ts",
+    "ai:reembed": "tsx --env-file-if-exists=../../.env src/scripts/reembed.ts",
+    "demo:ai": "tsx --env-file-if-exists=../../.env src/scripts/demo-ai.ts"
   },
   "dependencies": {
+    "@tracepilot/ai": "^0.1.0",
     "@tracepilot/pipeline": "^0.1.0",
     "@tracepilot/shared": "^0.1.0",
     "argon2": "^0.45.2",
