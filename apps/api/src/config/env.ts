@@ -27,6 +27,8 @@ const envSchema = z.object({
   TESTER_SIGNUP_ENABLED: z.stringbool().default(true),
   TESTER_AI_ENABLED: z.stringbool().default(false),
   RUN_WORKER: z.stringbool().default(false),
+  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(5),
+  DB_POOL_SIZE: z.coerce.number().int().min(2).max(50).default(10),
   DEMO_ENABLED: z.stringbool().default(true),
   SELF_REPORT_KEY: z.preprocess(
     (value) => (value === "" ? undefined : value),

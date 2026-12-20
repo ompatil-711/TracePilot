@@ -21,7 +21,13 @@ try {
 }
 
 const ai = createAiRuntime(env, db, connection);
-const worker = startEventsWorker({ db, connection, logger, scheduleEmbed: ai?.scheduleEmbed });
+const worker = startEventsWorker({
+  db,
+  connection,
+  logger,
+  concurrency: env.WORKER_CONCURRENCY,
+  scheduleEmbed: ai?.scheduleEmbed,
+});
 const aiWorker = ai
   ? startAiWorker({ db, connection, logger, embedder: ai.embedder, testerAiOn: ai.testerAiOn })
   : null;

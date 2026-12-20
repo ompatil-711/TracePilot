@@ -47,6 +47,7 @@ const worker = workerConnection
       db: dataSource,
       connection: workerConnection,
       logger,
+      concurrency: env.WORKER_CONCURRENCY,
       scheduleEmbed: ai?.scheduleEmbed,
     })
   : null;

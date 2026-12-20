@@ -13,5 +13,6 @@ export function createDataSource(env: Env): DataSource {
     migrationsRun: false,
     uuidExtension: "pgcrypto",
     connectTimeoutMS: 5000,
+    poolSize: env.DB_POOL_SIZE,
   });
 }

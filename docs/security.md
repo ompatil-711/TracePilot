@@ -136,12 +136,45 @@ A daily job (`retention`, 02:45 UTC, `apps/api/src/retention/retention.ts`) dele
 
 Data already sent to Google for AI explanations is outside this; testers are told to use test data only.
 
+## Security scans (Phase 7.4, 20 December 2026)
+
+All scans ran locally; nothing was scanned on the hosted services. Raw reports go to `.local/` (ignored by git).
+
+| Tool                                                                                          | What it checks                                                     | Result                                                        | Action                                                                                                                                                                  |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Semgrep 1.189 (rule packs: javascript, typescript, nodejsscan, owasp-top-ten, react, secrets) | Source code patterns                                               | 29 findings: 1 real, 28 false positives                       | CI actions pinned to commit SHAs (mutable tags were the real finding). False positives listed below                                                                     |
+| Trivy (`fs`: vulnerabilities, misconfiguration, secrets)                                      | `package-lock.json`, config files, secrets in files                | 0                                                             | None                                                                                                                                                                    |
+| npm audit (`--omit=dev`)                                                                      | Production dependencies                                            | 0 vulnerabilities                                             | Runs in CI on every push                                                                                                                                                |
+| gitleaks                                                                                      | Secrets in files and history                                       | Only the git-ignored local `.env`                             | Pre-commit hook and CI                                                                                                                                                  |
+| OWASP ZAP baseline (passive, with AJAX spider)                                                | Running web app (production build with the Vercel headers) and API | 0 fail; 3 low on the web: missing COOP, COEP and CORP headers | Added `Cross-Origin-Opener-Policy`, `Cross-Origin-Embedder-Policy` and `Cross-Origin-Resource-Policy` to `apps/web/vercel.json`; re-scan shows only informational notes |
+
+Semgrep false positives, and why they are safe (excluded in `infra/semgrep.sh`):
+
+- `node_nosqli_injection`: TypeORM `findOne` with values that zod has already checked as UUIDs, or with a SHA-256 hash. We use Postgres, and TypeORM sends values as parameters.
+- `node_api_key`: the header name `x-api-key` and the public key prefix `tp_live_`, not secrets.
+- `eval_nodejs`: `setTimeout` with a number (retry delay). There is no `eval` in the code.
+- `regex_dos`: `^[A-Za-z0-9_-]{8,64}$` is anchored and bounded, with no nested repetition.
+- `node_timing_attack`: the command-line owner setup compares the two passwords typed by the same person.
+- `node_insecure_random_generator`: `Math.random` used for retry jitter in the SDK, not for anything secret.
+- `node_password` in test files: made-up test passwords. Test files are excluded from the CI scan.
+- `helmet_header_*`: informational notes that helmet is in use.
+
+ZAP informational notes, accepted: `Cache-Control: no-store` on API responses is on purpose; browser storage holds only a hidden-hints list, a signed-in flag, the last activity time and React Router scroll positions (no tokens); a "suspicious comment" is in a library inside the bundle.
+
+How to run the scans again (Docker, from the repo root):
+
+- Semgrep: `docker run --rm -v "${PWD}:/src" -w /src semgrep/semgrep sh infra/semgrep.sh`
+- Trivy: `docker run --rm -v "${PWD}:/src" aquasec/trivy fs --scanners vuln,misconfig,secret --skip-dirs node_modules --skip-files .env /src`
+- ZAP: build the web app, run `npm run preview -w @tracepilot/web -- --host 0.0.0.0` and the API, then `docker run --rm zaproxy/zap-stable zap-baseline.py -t http://host.docker.internal:4173/ -j`
+
+CI runs build, lint, format, typecheck, tests, npm audit, gitleaks and Semgrep on every push. Dependabot opens weekly update pull requests for npm packages and GitHub Actions.
+
 ## Known limits
 
 - Login, signup and refresh rate-limit counters live in memory: they reset on restart and are not shared between instances. Acceptable with one instance. Demo limits are in Redis.
 - Two refreshes sent at the same moment with the same token end the session (treated as reuse). The web app must share one refresh call.
 - Per-email login limits can be used to block a known user's login for 15 minutes. Accepted for an invite-only app.
-- The ZAP scan, Semgrep, Trivy and Dependabot are not set up yet (Phase 7).
+- ZAP and Trivy run by hand, not in CI. ZAP is a passive baseline scan; no active attack scan was run.
 
 ## Checklist (from the project plan)
 
@@ -160,4 +193,4 @@ Data already sent to Google for AI explanations is outside this; testers are tol
 - [x] Keys and secrets never in logs, URLs or errors
 - [x] gitleaks in pre-commit; `.env` never committed
 - [x] Retention, per-issue cap, tester data deletion, demo reset
-- [ ] gitleaks and `npm audit` in CI; Dependabot; Semgrep; Trivy; ZAP baseline
+- [x] gitleaks and `npm audit` in CI; Dependabot; Semgrep; Trivy; ZAP baseline
