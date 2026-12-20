@@ -17,9 +17,16 @@ import {
 } from "./crypto.js";
 import { ACCESS_TOKEN_SECONDS, signAccessToken } from "./tokens.js";
 
-export const REFRESH_TOKEN_DAYS = 14;
-export const TESTER_ACCOUNT_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
+export const REFRESH_TOKEN_DAYS = 14;
+export const SESSION_IDLE_MINUTES = 60;
+
+export function refreshExpiry(familyStartedAt: Date, now: Date): Date {
+  const idle = now.getTime() + SESSION_IDLE_MINUTES * 60 * 1000;
+  const absolute = familyStartedAt.getTime() + REFRESH_TOKEN_DAYS * DAY_MS;
+  return new Date(Math.min(idle, absolute));
+}
+export const TESTER_ACCOUNT_DAYS = 7;
 
 export interface RequestMeta {
   ip?: string;
@@ -198,7 +205,16 @@ export class AuthService {
         return { ok: false };
       }
 
-      const next = await this.issueSession(manager, user, current.familyId, meta);
+      const started: { started: Date | null }[] = await manager.query(
+        `SELECT min(created_at) AS started FROM refresh_tokens WHERE family_id = $1`,
+        [current.familyId],
+      );
+      const familyStartedAt = started[0]?.started ?? current.createdAt;
+      if (refreshExpiry(familyStartedAt, now) <= now) {
+        await this.revokeFamily(manager, current.familyId, now);
+        return { ok: false };
+      }
+      const next = await this.issueSession(manager, user, current.familyId, meta, familyStartedAt);
       await manager.update(
         RefreshToken,
         { id: current.id },
@@ -230,9 +246,10 @@ export class AuthService {
     user: User,
     familyId: string,
     meta: RequestMeta,
+    familyStartedAt = new Date(),
   ): Promise<{ session: Session; tokenId: string }> {
     const refreshToken = randomToken();
-    const refreshExpiresAt = new Date(Date.now() + REFRESH_TOKEN_DAYS * DAY_MS);
+    const refreshExpiresAt = refreshExpiry(familyStartedAt, new Date());
     const stored = manager.create(RefreshToken, {
       userId: user.id,
       familyId,

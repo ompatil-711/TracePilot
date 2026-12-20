@@ -1,4 +1,5 @@
 import { NavLink, Outlet, useNavigate } from "react-router";
+import { useIdleLogout } from "../auth/idle";
 import { useLogout, useSession } from "../auth/session";
 import { AppGate } from "./AppGate";
 
@@ -15,6 +16,12 @@ function AccountBar() {
   const navigate = useNavigate();
   const user = session.data?.user;
   const initial = user?.email.charAt(0).toUpperCase() ?? "";
+
+  useIdleLogout(() => {
+    logout.mutate(undefined, {
+      onSettled: () => void navigate("/login?reason=idle", { replace: true }),
+    });
+  });
 
   return (
     <div className="border-b border-rule bg-sheet/60">

@@ -88,6 +88,10 @@ function captureFor(source: SeedPlan["source"]): Incident {
   };
 }
 
+export function isShopFrame(frame: { file: string; inApp?: boolean }): boolean {
+  return frame.inApp === false || /[\\/]demo[\\/]/.test(frame.file);
+}
+
 export function releaseAt(at: Date, now: Date): string {
   return at.getTime() < now.getTime() - RELEASE_DAYS_AGO * DAY ? OLD_RELEASE : CURRENT_RELEASE;
 }
@@ -103,7 +107,12 @@ function seedClient(collected: TraceEvent[], timestamp: () => Date, now: Date): 
     flushIntervalMs: 60_000,
     beforeSend: (event) => {
       const at = timestamp();
-      collected.push({ ...event, timestamp: at.toISOString(), release: releaseAt(at, now) });
+      collected.push({
+        ...event,
+        stack: event.stack.filter(isShopFrame),
+        timestamp: at.toISOString(),
+        release: releaseAt(at, now),
+      });
       return null;
     },
   });

@@ -241,6 +241,14 @@ describe("account pages", () => {
     expect(password).toHaveAttribute("type", "password");
   });
 
+  it("tells the user why they were logged out after an idle hour", async () => {
+    serve((call) => (call.path === "/v1/auth/refresh" ? unauthorized() : undefined));
+    renderAt("/login?reason=idle");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "You were logged out after 1 hour without activity",
+    );
+  });
+
   it("keeps the login button off until the server is awake", async () => {
     vi.stubGlobal(
       "fetch",

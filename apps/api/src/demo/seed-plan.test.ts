@@ -1,4 +1,6 @@
-import { fingerprint } from "@tracepilot/pipeline";
+import { fingerprint, isInAppFrame, redactEvent } from "@tracepilot/pipeline";
+import type { TraceEvent } from "@tracepilot/shared";
+import { TracePilotClient } from "tracepilot-node";
 import { describe, expect, it } from "vitest";
 import {
   collectEvents,
@@ -8,6 +10,7 @@ import {
   RELEASE_DAYS_AGO,
   SEED_PLAN,
 } from "./demo-reset.js";
+import { SCENARIOS } from "./scenarios.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const now = new Date("2026-12-06T12:00:00Z");
@@ -29,6 +32,37 @@ describe("demo seed plan", () => {
       prints.add([...own][0] ?? "");
     }
     expect(prints.size).toBe(SEED_PLAN.length);
+  });
+
+  it("keeps only the shop's own frames, so the reset machinery never shows in a demo stack", async () => {
+    for (const plan of SEED_PLAN) {
+      const [event] = await collectEvents({ ...plan, count: 1 }, now);
+      const inApp = (event?.stack ?? []).filter(isInAppFrame);
+      for (const frame of inApp) expect(frame.file, plan.source).toMatch(/[\\/]demo[\\/]/);
+    }
+  });
+
+  it("groups a visitor's live test error into the seeded issue of the same scenario", async () => {
+    for (const scenario of SCENARIOS) {
+      const plan = SEED_PLAN.find((item) => item.source === scenario.id);
+      if (!plan) continue;
+      const live: TraceEvent[] = [];
+      const client = new TracePilotClient({
+        apiKey: "live",
+        endpoint: "http://live.invalid",
+        beforeSend: (event) => {
+          live.push(event);
+          return null;
+        },
+      });
+      scenario.run(client, 1);
+      await client.close(0);
+      const [seeded] = await collectEvents({ ...plan, count: 1 }, now);
+      expect(live.length, scenario.id).toBeGreaterThan(0);
+      expect(fingerprint("demo", redactEvent(live[0]!)), scenario.id).toBe(
+        fingerprint("demo", redactEvent(seeded!)),
+      );
+    }
   });
 
   it("spreads each plan between its first and last day", async () => {

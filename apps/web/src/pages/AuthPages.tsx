@@ -147,6 +147,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
+  const idle = params.get("reason") === "idle";
   const signedIn = useSignedInRedirect();
   const login = useLogin();
   const ready = useServerReady();
@@ -171,6 +172,14 @@ export function LoginPage() {
 
   return (
     <AuthShell title="Log in" lead="See your projects, issues and API keys.">
+      {idle ? (
+        <p
+          role="status"
+          className="mb-4 rounded-md border border-rule bg-sheet px-3 py-2 text-[14px]"
+        >
+          You were logged out after 1 hour without activity. Please log in again.
+        </p>
+      ) : null}
       <form onSubmit={onSubmit} noValidate className="grid gap-4">
         <Field
           id="login-email"

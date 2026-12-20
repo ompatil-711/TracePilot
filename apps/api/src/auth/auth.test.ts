@@ -1,5 +1,5 @@
 import request from "supertest";
-import type { DataSource } from "typeorm";
+import { IsNull, type DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { AuditLog } from "../db/entities/audit-log.js";
 import { Invite } from "../db/entities/invite.js";
@@ -10,6 +10,7 @@ import { User } from "../db/entities/user.js";
 import { createTestDataSource, resetDatabase } from "../test/database.js";
 import { cookieFrom, createInvite, createUser, errorOf, testApp } from "../test/helpers.js";
 import { REFRESH_COOKIE } from "./auth-routes.js";
+import { refreshExpiry } from "./auth-service.js";
 
 interface SessionBody {
   accessToken: string;
@@ -269,6 +270,33 @@ describe("refresh and logout", () => {
     expect(alerts).toBe(1);
   });
 
+  it("ends the session after one hour without a refresh, and slides while the user is active", async () => {
+    const first = await loginCookie();
+    const [login] = await db.getRepository(RefreshToken).find();
+    const minutesLeft = (login!.expiresAt.getTime() - Date.now()) / 60_000;
+    expect(minutesLeft).toBeGreaterThan(59);
+    expect(minutesLeft).toBeLessThanOrEqual(60);
+
+    const active = await request(app).post("/v1/auth/refresh").set("Cookie", first);
+    expect(active.status).toBe(200);
+    expect(cookieFrom(active, REFRESH_COOKIE)?.header).toMatch(/Expires=/);
+    const second = cookieFrom(active, REFRESH_COOKIE)?.pair ?? "";
+
+    await db
+      .getRepository(RefreshToken)
+      .update({ revokedAt: IsNull() }, { expiresAt: new Date(Date.now() - 1000) });
+    const idle = await request(app).post("/v1/auth/refresh").set("Cookie", second);
+    expect(idle.status).toBe(401);
+  });
+
+  it("never keeps one login alive for more than 14 days, even when active", async () => {
+    const cookie = await loginCookie();
+    await db.query(`UPDATE refresh_tokens SET created_at = now() - interval '14 days 1 minute'`);
+    const res = await request(app).post("/v1/auth/refresh").set("Cookie", cookie);
+    expect(res.status).toBe(401);
+    expect(await db.getRepository(RefreshToken).countBy({ revokedAt: IsNull() })).toBe(0);
+  });
+
   it("refuses refresh without a cookie", async () => {
     const res = await request(app).post("/v1/auth/refresh");
     expect(res.status).toBe(401);
@@ -282,5 +310,15 @@ describe("refresh and logout", () => {
 
     const res = await request(app).post("/v1/auth/refresh").set("Cookie", cookie);
     expect(res.status).toBe(401);
+  });
+});
+
+describe("refreshExpiry", () => {
+  it("gives one idle hour, capped at 14 days after login", () => {
+    const login = new Date("2026-12-01T00:00:00Z");
+    const now = new Date("2026-12-05T10:00:00Z");
+    expect(refreshExpiry(login, now).toISOString()).toBe("2026-12-05T11:00:00.000Z");
+    const late = new Date("2026-12-14T23:30:00Z");
+    expect(refreshExpiry(login, late).toISOString()).toBe("2026-12-15T00:00:00.000Z");
   });
 });
