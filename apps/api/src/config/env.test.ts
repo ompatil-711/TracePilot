@@ -47,6 +47,15 @@ describe("ingest settings", () => {
     expect(() => loadEnv({ ...base, REDIS_URL: "http://localhost" })).toThrow(/REDIS_URL/);
   });
 
+  it("defaults to 5 worker jobs at a time and a pool of 10, within safe bounds", () => {
+    const env = loadEnv(base);
+    expect(env.WORKER_CONCURRENCY).toBe(5);
+    expect(env.DB_POOL_SIZE).toBe(10);
+    expect(loadEnv({ ...base, WORKER_CONCURRENCY: "20" }).WORKER_CONCURRENCY).toBe(20);
+    expect(() => loadEnv({ ...base, WORKER_CONCURRENCY: "0" })).toThrow(/WORKER_CONCURRENCY/);
+    expect(() => loadEnv({ ...base, DB_POOL_SIZE: "500" })).toThrow(/DB_POOL_SIZE/);
+  });
+
   it("reads the tester ingest switch", () => {
     expect(loadEnv({ ...base, TESTER_INGEST_ENABLED: "false" }).TESTER_INGEST_ENABLED).toBe(false);
   });

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import type { DataSource } from "typeorm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiKey } from "../db/entities/api-key.js";
 import { Project, type ProjectKind } from "../db/entities/project.js";
 import { generateApiKey } from "../keys/api-key-format.js";
@@ -167,6 +167,22 @@ describe("POST /v1/ingest", () => {
 });
 
 describe("ingest limits", () => {
+  it("gives back the daily count when the queue is down, so a retry is not counted twice", async () => {
+    const { project, key } = await projectWithKey("tester");
+    const addBulk = vi
+      .spyOn(testQueue().queue, "addBulk")
+      .mockRejectedValueOnce(new Error("Redis is down"));
+    const res = await send(key, { events: [event(), event()] });
+    expect(res.status).toBe(503);
+    expect(errorOf(res).code).toBe("QUEUE_UNAVAILABLE");
+    expect(await counter(`project:${project.id}`)).toBe(0);
+    expect(await counter("testers")).toBe(0);
+    addBulk.mockRestore();
+
+    expect((await send(key, { events: [event(), event()] })).status).toBe(202);
+    expect(await counter(`project:${project.id}`)).toBe(2);
+  });
+
   it("limits a tester key to 20 events a minute", async () => {
     const { key } = await projectWithKey("tester");
     expect((await send(key, { events: Array.from({ length: 15 }, () => event()) })).status).toBe(

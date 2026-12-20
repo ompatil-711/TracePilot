@@ -27,7 +27,9 @@
     "demo:ai": "tsx --env-file-if-exists=../../.env src/scripts/demo-ai.ts",
     "eval:ai": "tsx --env-file-if-exists=../../.env src/scripts/eval-ai.ts",
     "eval:report": "tsx src/scripts/eval-report.ts",
-    "docs:routes": "tsx src/scripts/route-table.ts"
+    "docs:routes": "tsx src/scripts/route-table.ts",
+    "bench:setup": "tsx src/scripts/bench-setup.ts",
+    "bench:drain": "tsx src/scripts/bench-drain.ts"
   },
   "dependencies": {
     "@tracepilot/ai": "^0.1.0",

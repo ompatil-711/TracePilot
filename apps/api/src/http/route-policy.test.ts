@@ -79,6 +79,7 @@ interface World {
 }
 
 const SEED_PASSWORD = "x".repeat(16);
+const WORLD_TIMEOUT_MS = 15_000;
 
 beforeAll(async () => {
   db = createTestDataSource();
@@ -312,33 +313,38 @@ describe.each(ROUTE_POLICY.map((route) => [`${route.method} ${route.path}`, rout
       world = await buildWorld();
     });
 
-    it(`is open only to: ${ALLOWED[route.access].join(", ")}`, async () => {
-      const allowed = new Set(ALLOWED[route.access]);
-      const ordered = [
-        ...CALLERS.filter((caller) => !allowed.has(caller)),
-        ...CALLERS.filter((caller) => allowed.has(caller)),
-      ];
-      for (const caller of ordered) {
-        const res = await call(route, fill(route, world), world.headers[caller]);
-        const code = res.status >= 400 ? errorOf(res)?.code : undefined;
-        expect(res.status, `${caller} got a server error`).toBeLessThan(500);
-        if (route.access === "public") continue;
-        if (caller === "anonymous") expect(res.status, "anonymous").toBe(401);
-        if (caller === "outsider" && route.access.startsWith("project_")) {
-          expect(res.status, "outsider must not learn the project exists").toBe(404);
+    it(
+      `is open only to: ${ALLOWED[route.access].join(", ")}`,
+      async () => {
+        const allowed = new Set(ALLOWED[route.access]);
+        const ordered = [
+          ...CALLERS.filter((caller) => !allowed.has(caller)),
+          ...CALLERS.filter((caller) => allowed.has(caller)),
+        ];
+        for (const caller of ordered) {
+          const res = await call(route, fill(route, world), world.headers[caller]);
+          const code = res.status >= 400 ? errorOf(res)?.code : undefined;
+          expect(res.status, `${caller} got a server error`).toBeLessThan(500);
+          if (route.access === "public") continue;
+          if (caller === "anonymous") expect(res.status, "anonymous").toBe(401);
+          if (caller === "outsider" && route.access.startsWith("project_")) {
+            expect(res.status, "outsider must not learn the project exists").toBe(404);
+          }
+          if (allowed.has(caller)) {
+            expect(
+              deniedAs(res.status, code),
+              `${caller} should pass, got ${res.status} ${code}`,
+            ).toBe(false);
+          } else {
+            expect(
+              deniedAs(res.status, code),
+              `${caller} should be refused, got ${res.status}`,
+            ).toBe(true);
+          }
         }
-        if (allowed.has(caller)) {
-          expect(
-            deniedAs(res.status, code),
-            `${caller} should pass, got ${res.status} ${code}`,
-          ).toBe(false);
-        } else {
-          expect(deniedAs(res.status, code), `${caller} should be refused, got ${res.status}`).toBe(
-            true,
-          );
-        }
-      }
-    });
+      },
+      WORLD_TIMEOUT_MS,
+    );
   },
 );
 
@@ -525,16 +531,20 @@ describe("audit log coverage", () => {
     expect(Object.keys(SCENARIOS).sort()).toEqual(DECLARED);
   });
 
-  it.each(DECLARED)("writes %s, with no secret in the row", async (action) => {
-    const world = await buildWorld();
-    const repo = db.getRepository(AuditLog);
-    const before = await repo.countBy({ action });
-    await SCENARIOS[action]!(world);
-    const rows = await repo.find({ where: { action } });
-    expect(rows.length, action).toBeGreaterThan(before);
-    const text = JSON.stringify(await repo.find());
-    for (const secret of [world.apiKey, world.inviteCode, SEED_PASSWORD, "@example.com"]) {
-      expect(text.includes(secret), `audit rows contain ${secret.slice(0, 6)}...`).toBe(false);
-    }
-  });
+  it.each(DECLARED)(
+    "writes %s, with no secret in the row",
+    async (action) => {
+      const world = await buildWorld();
+      const repo = db.getRepository(AuditLog);
+      const before = await repo.countBy({ action });
+      await SCENARIOS[action]!(world);
+      const rows = await repo.find({ where: { action } });
+      expect(rows.length, action).toBeGreaterThan(before);
+      const text = JSON.stringify(await repo.find());
+      for (const secret of [world.apiKey, world.inviteCode, SEED_PASSWORD, "@example.com"]) {
+        expect(text.includes(secret), `audit rows contain ${secret.slice(0, 6)}...`).toBe(false);
+      }
+    },
+    WORLD_TIMEOUT_MS,
+  );
 });

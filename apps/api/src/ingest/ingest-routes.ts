@@ -7,7 +7,7 @@ import { AppError } from "../http/errors.js";
 import { validate } from "../http/validate.js";
 import { apiKeyOf, requireApiKey } from "../keys/require-api-key.js";
 import { enqueueEvents, type EventsQueue } from "../queue/events-queue.js";
-import { consumePerMinute, reserveDaily } from "./counters.js";
+import { consumePerMinute, releaseUsage, reserveDaily, utcDay } from "./counters.js";
 import { ALL_TESTERS_PER_DAY, INGEST_LIMITS } from "./limits.js";
 
 export const INGEST_BODY_LIMIT = "512kb";
@@ -54,23 +54,32 @@ export function ingestRouter({ db, redis, queue, testerIngestOpen }: IngestDeps)
         event: redactEvent(event),
       }));
 
+      const day = utcDay();
+      const scopes = [`project:${key.projectId}`];
+      if (key.projectKind === "tester") scopes.push("testers");
       await db.transaction(async (manager) => {
-        if (!(await reserveDaily(manager, `project:${key.projectId}`, jobs.length, limit.perDay))) {
+        if (!(await reserveDaily(manager, scopes[0]!, jobs.length, limit.perDay, day))) {
           throw tooMany("Daily event limit reached for this project");
         }
         if (
           key.projectKind === "tester" &&
-          !(await reserveDaily(manager, "testers", jobs.length, ALL_TESTERS_PER_DAY))
+          !(await reserveDaily(manager, "testers", jobs.length, ALL_TESTERS_PER_DAY, day))
         ) {
           throw tooMany("Daily event limit reached for all testers");
         }
-        try {
-          await enqueueEvents(queue, jobs);
-        } catch (error) {
-          req.log.error({ err: error }, "Could not enqueue events");
-          throw new AppError(503, "QUEUE_UNAVAILABLE", "Events could not be accepted, try again");
-        }
       });
+
+      try {
+        await enqueueEvents(queue, jobs);
+      } catch (error) {
+        req.log.error({ err: error }, "Could not enqueue events");
+        await db.transaction(async (manager) => {
+          for (const scope of scopes) {
+            await releaseUsage(manager, scope, "events", jobs.length, day);
+          }
+        });
+        throw new AppError(503, "QUEUE_UNAVAILABLE", "Events could not be accepted, try again");
+      }
 
       res.status(202).json({ accepted: jobs.length });
     },

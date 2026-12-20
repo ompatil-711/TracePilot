@@ -50,3 +50,17 @@ export function reserveDaily(
 ): Promise<boolean> {
   return reserveUsage(manager, scope, "events", amount, cap, day);
 }
+
+export async function releaseUsage(
+  manager: EntityManager,
+  scope: string,
+  kind: UsageKind,
+  amount: number,
+  day: string,
+): Promise<void> {
+  await manager.query(
+    `UPDATE usage_counters SET count = GREATEST(count - $4, 0)
+      WHERE scope = $1 AND kind = $2 AND day = $3`,
+    [scope, kind, day, amount],
+  );
+}
