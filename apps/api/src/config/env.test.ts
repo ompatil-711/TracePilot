@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { loadEnv } from "./env.js";
+import { ENV_KEYS, loadEnv } from "./env.js";
 
 const base = {
   DATABASE_URL: "postgresql://user:pass@localhost:5433/db",
@@ -105,5 +106,21 @@ describe("AI settings", () => {
 
   it("rejects an unknown provider", () => {
     expect(() => loadEnv({ ...base, AI_PROVIDER: "openai" })).toThrow(/AI_PROVIDER/);
+  });
+});
+
+describe(".env.example", () => {
+  const example = readFileSync(new URL("../../../../.env.example", import.meta.url), "utf8");
+  const listed = new Set(
+    [...example.matchAll(/^#?\s*([A-Z][A-Z0-9_]*)=/gm)].map((match) => match[1]),
+  );
+
+  it("lists every setting the API reads", () => {
+    expect(ENV_KEYS.filter((key) => !listed.has(key))).toEqual([]);
+  });
+
+  it("lists nothing the API does not read, except the local database password", () => {
+    const known = new Set([...ENV_KEYS, "POSTGRES_PASSWORD"]);
+    expect([...listed].filter((key) => key !== undefined && !known.has(key))).toEqual([]);
   });
 });

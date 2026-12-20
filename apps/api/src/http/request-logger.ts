@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Logger } from "pino";
 import { pinoHttp } from "pino-http";
+import { serializeError } from "../logger.js";
 import { requestIdFor } from "./request-id.js";
 
 const QUIET_PATHS = new Set(["/health"]);
@@ -23,6 +24,7 @@ export function requestLogger(logger: Logger) {
         url: req.url,
       }),
       res: (res: { statusCode: unknown }) => ({ statusCode: res.statusCode }),
+      err: serializeError,
     },
     customLogLevel: (_req: IncomingMessage, res: ServerResponse, error?: Error) => {
       if (error || res.statusCode >= 500) return "error";

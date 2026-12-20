@@ -15,6 +15,7 @@ Load tests for TracePilot's ingest pipeline and dashboard reads, run on 20 Decem
 ## How to run
 
 ```powershell
+npm run build
 node bench/env.mjs npm run bench:setup -w apps/api
 node bench/env.mjs node apps/api/dist/server.js
 docker run --rm -v "${PWD}/bench:/bench" -v "${PWD}/.local/bench:/data" grafana/k6 run -e MODE=spike -e RATE=200 /bench/k6/ingest.js
@@ -47,6 +48,16 @@ The API accepts a spike four times faster than the worker can write it; the queu
 
 More concurrency makes the worker 40 to 70% faster but makes the API much slower, even when the worker runs in a separate process. During these runs Redis reached 99% CPU (Redis runs commands on one thread) while Postgres used about 2 of 16 cores. BullMQ runs several Lua scripts per job (about 0.17 ms each), and there is one job per event, so a faster worker crowds out the API's own enqueue calls. Decision: keep concurrency 5. `WORKER_CONCURRENCY` and `DB_POOL_SIZE` are now environment settings, so this can change without a code change.
 
+### Events per request (500 events/s for 30 s, concurrency 5)
+
+| Events per request | Requests per second asked | Accepted                                                                              | API p50 | API p95 | Worker       |
+| ------------------ | ------------------------- | ------------------------------------------------------------------------------------- | ------- | ------- | ------------ |
+| 1                  | 500                       | 317 req/s (9,682 events; 5,319 requests never sent because the API could not keep up) | 1.15 s  | 1.88 s  | kept up      |
+| 10                 | 50                        | all (15,010 events)                                                                   | 16 ms   | 25 ms   | 426 events/s |
+| 50                 | 10                        | all (15,050 events)                                                                   | 24 ms   | 33 ms   | 450 events/s |
+
+Each request pays a fixed cost (API key lookup, rate limit, daily-count transaction, one queue call), so sending events one by one is about 50 times slower per event at the API. Between 10 and 50 per request the difference is small. The Node.js SDK sends up to 20 events per request (or every 2 seconds), which sits in the good range; the API accepts at most 50.
+
 ### Dashboard reads (project with 2,000 issues and 200,000 events, 30 req/s for 45 s)
 
 | Endpoint                                      | p50   | p95   | p99   |
@@ -70,6 +81,7 @@ Decision: no new index. It would save 5 to 8 ms per stats call, but every event 
 
 - Ingest now commits the daily-count transaction before adding jobs to Redis, and gives the count back if Redis fails (`apps/api/src/ingest/ingest-routes.ts`, tested). A database connection is no longer held while waiting for Redis. Measured with concurrency 20, this was not the cause of the slowdown above (old and new code were both slow), so no speed-up is claimed for it.
 - `WORKER_CONCURRENCY` (default 5) and `DB_POOL_SIZE` (default 10) settings.
+- None from the batch-size test: the SDK default (20 per request, flush every 2 seconds) was already in the fast range.
 
 ## Not done yet, and why
 

@@ -2,26 +2,26 @@
 
 How TracePilot protects accounts, projects and the data it receives, and what is still open. Updated every phase.
 
-Last update: Phase 5.2 (admin page), 12 December 2026.
+Last update: Phase 7.7 (final review of Phase 7), 20 December 2026.
 
 ## Threats and what stops them
 
-| Asset         | Threat                                                  | Mitigation                                                                                                                                                                                                                      | Status   |
-| ------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| Accounts      | Brute force, credential stuffing                        | argon2id passwords; login limited per IP and per email; same answer for unknown email and wrong password; invite-only signup                                                                                                    | Done     |
-| Sessions      | Token theft, replay                                     | 15-minute access token (HS256, issuer and audience checked); refresh token in an httpOnly, SameSite=Strict cookie scoped to `/v1/auth`, Secure in production; rotation with reuse detection                                     | Done     |
-| Project data  | IDOR (reading another user's project by changing an id) | Every project route checks membership and role; non-members get 404; cross-project tests                                                                                                                                        | Done     |
-| API keys      | Leak                                                    | Only SHA-256 hash and prefix stored; full key shown once; revoke; header redacted in logs                                                                                                                                       | Done     |
-| Invites       | Reuse, guessing                                         | 144-bit random codes, hash stored, single use, expiry, row lock during signup                                                                                                                                                   | Done     |
-| Logs          | Secrets in logs                                         | pino redaction of auth, cookie and key headers and secret-named fields; request bodies not logged                                                                                                                               | Done     |
-| Errors        | Leaking internals                                       | One error handler; 500s return a generic message and a request ID                                                                                                                                                               | Done     |
-| Database      | SQL injection                                           | TypeORM with parameters only; no string-built SQL from user input                                                                                                                                                               | Done     |
-| Ingest        | Flooding, giant payloads                                | API key required; 512 kb body limit; 1 to 50 events per batch; long fields clipped; per-key per-minute limit in Redis; daily caps per project and for all testers in Postgres; tester off switch                                | Done     |
-| Stored events | Secrets and personal data                               | Redaction in the API before the queue and again in the worker (SDK in Phase 3); failed jobs deleted after 7 days                                                                                                                | Done     |
-| Dashboard     | XSS via error content                                   | React escaping, strict CSP, plain-text stacks                                                                                                                                                                                   | Phase 4a |
-| Demo          | Abuse, quota exhaustion                                 | Fixed scenarios only; 5 sessions per IP per hour; 10 triggers per session per 10 min; 1,000 demo events per day checked before queueing; nightly reset; `DEMO_ENABLED` off switch; demo key kept in memory and rotated at start | Done     |
-| AI            | Prompt injection, data sent to Google                   | Untrusted-data prompts, validation, consent                                                                                                                                                                                     | Phase 6  |
-| Supply chain  | Malicious dependency                                    | Lockfile, `npm audit`, gitleaks pre-commit; Dependabot, Semgrep, Trivy later                                                                                                                                                    | Partly   |
+| Asset         | Threat                                                  | Mitigation                                                                                                                                                                                                                                                                                              | Status |
+| ------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Accounts      | Brute force, credential stuffing                        | argon2id passwords; login limited per IP and per email; same answer for unknown email and wrong password; invite-only signup                                                                                                                                                                            | Done   |
+| Sessions      | Token theft, replay                                     | 15-minute access token (HS256, issuer and audience checked); refresh token in an httpOnly, SameSite=Strict cookie scoped to `/v1/auth`, Secure in production; rotation with reuse detection                                                                                                             | Done   |
+| Project data  | IDOR (reading another user's project by changing an id) | Every project route checks membership and role; non-members get 404; cross-project tests                                                                                                                                                                                                                | Done   |
+| API keys      | Leak                                                    | Only SHA-256 hash and prefix stored; full key shown once; revoke; header redacted in logs                                                                                                                                                                                                               | Done   |
+| Invites       | Reuse, guessing                                         | 144-bit random codes, hash stored, single use, expiry, row lock during signup                                                                                                                                                                                                                           | Done   |
+| Logs          | Secrets in logs                                         | pino redaction of auth, cookie and key headers and secret-named fields; request bodies not logged; errors logged through an allow-list, so database query values never reach logs                                                                                                                       | Done   |
+| Errors        | Leaking internals                                       | One error handler; 500s return a generic message and a request ID                                                                                                                                                                                                                                       | Done   |
+| Database      | SQL injection                                           | TypeORM with parameters only; no string-built SQL from user input                                                                                                                                                                                                                                       | Done   |
+| Ingest        | Flooding, giant payloads                                | API key required; 512 kb body limit; 1 to 50 events per batch; long fields clipped; per-key per-minute limit in Redis; daily caps per project and for all testers in Postgres; tester off switch                                                                                                        | Done   |
+| Stored events | Secrets and personal data                               | Redaction in the SDK, in the API before the queue, again in the worker, and before any text goes to the AI; retention and a per-issue cap; failed jobs deleted after 7 days                                                                                                                             | Done   |
+| Dashboard     | XSS via error content                                   | React escaping; no `dangerouslySetInnerHTML` anywhere; strict CSP with no inline scripts; stacks and AI answers shown as plain text                                                                                                                                                                     | Done   |
+| Demo          | Abuse, quota exhaustion                                 | Fixed scenarios only; 5 sessions per IP per hour; 10 triggers per session per 10 min; 1,000 demo events per day checked before queueing; nightly reset; `DEMO_ENABLED` off switch; demo key kept in memory and rotated at start                                                                         | Done   |
+| AI            | Prompt injection, made-up answers, data sent to Google  | Error text wrapped as untrusted data; no tools; answers checked against a schema; citations checked against the issues actually retrieved; retrieval from the same project only; explain limited (10 per 15 minutes) and cached; AI off by default and off for testers; text redacted before it is sent | Done   |
+| Supply chain  | Malicious dependency                                    | Lockfile; `npm audit`, gitleaks and Semgrep in CI; GitHub Actions pinned to commit SHAs; Dependabot; Trivy filesystem scan by hand                                                                                                                                                                      | Done   |
 
 ## Authentication
 
@@ -169,28 +169,83 @@ How to run the scans again (Docker, from the repo root):
 
 CI runs build, lint, format, typecheck, tests, npm audit, gitleaks and Semgrep on every push. Dependabot opens weekly update pull requests for npm packages and GitHub Actions.
 
+## Logging and error responses (Phase 7.6, 20 December 2026)
+
+What a log line may contain, and what a client sees when something fails.
+
+| Where                                          | What is written                                                                         | What is never written                                                                                                |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Request log (`http/request-logger.ts`)         | request ID, method, URL, status, response time                                          | headers, cookies, bodies, API keys                                                                                   |
+| Errors in logs (`logger.ts`, `serializeError`) | error type, message, stack, code, and up to 3 causes (same fields)                      | any other error field: SQL query, query values, Postgres `detail` (which holds the duplicate value), driver objects  |
+| Redaction (`REDACTED_PATHS`)                   | `[redacted]`                                                                            | authorization, cookie, `x-api-key`, `set-cookie`, password, token, apiKey, inviteCode at top level or one level down |
+| Worker job failures                            | job ID, attempts, error message                                                         | job data (event payloads)                                                                                            |
+| Error response (`http/error-handler.ts`)       | `code`, `message`, `requestId`, and for validation only the field path and rule message | stack traces, SQL, internal messages; any unexpected error is `500 INTERNAL "Something went wrong"`                  |
+
+Found and fixed in this review: pino's default error serializer copies every field of an error. A failed database query (TypeORM `QueryFailedError`) carries the SQL, its parameter values and the Postgres `detail`, so a duplicate-email error would have written the email and the password hash to the log. Errors are now logged through an allow-list (`serializeError`); a test checks that a database error logs its constraint name and code but none of its values.
+
+Checked by hand against the production build: invalid JSON (400 `INVALID_JSON`), a 2 MB body (413), a wrong charset, a bad API key (401 `INVALID_API_KEY`), a wrong password (401, same message as unknown email), no session (401), unknown routes and methods (404). All responses carried only code, message and request ID; no `X-Powered-By` header; the server log had one line per request with no body or header. Query strings hold only issue filters, never keys or tokens.
+
 ## Known limits
 
 - Login, signup and refresh rate-limit counters live in memory: they reset on restart and are not shared between instances. Acceptable with one instance. Demo limits are in Redis.
 - Two refreshes sent at the same moment with the same token end the session (treated as reuse). The web app must share one refresh call.
 - Per-email login limits can be used to block a known user's login for 15 minutes. Accepted for an invite-only app.
 - ZAP and Trivy run by hand, not in CI. ZAP is a passive baseline scan; no active attack scan was run.
+- Error messages are logged as they are. Postgres puts the bad value in a few messages (for example an invalid UUID); these are IDs, not secrets, and request inputs are validated before they reach the database.
+- Issue search text appears in the request log as part of the URL.
 
 ## Checklist (from the project plan)
+
+Matches section 11.2 and 11.3 of the plan, checked against the code on 20 December 2026.
+
+**Accounts, sessions and access**
 
 - [x] argon2id with documented parameters; no plaintext anywhere
 - [x] Access token 15 minutes or less; algorithm pinned; issuer and audience checked
 - [x] Refresh rotation with reuse detection; stored hashed; httpOnly, Secure, SameSite cookie
 - [x] Signup requires a valid unused invite; login and signup rate-limited; identical error for unknown email and wrong password
 - [x] Logout revokes the refresh family; tester accounts expire
-- [x] Every route declares its required role; deny by default
-- [x] Every project query is scoped and checked against membership (demo session: Phase 3)
-- [x] Tests that a tester cannot touch the demo project and a demo session cannot write
-- [x] zod validation on body and params; unknown fields rejected on updates
-- [x] Body size limit (field and page-size limits come with ingest and lists)
+- [x] Every route declares its required role; deny by default (51 routes, 8-caller matrix test)
+- [x] Every project query is scoped and checked against membership or demo session
+- [x] Tests: a tester cannot touch the demo project, the owner's projects or another tester's project; a demo session cannot write anything except its fixed scenarios
+- [x] Creating extra accounts or keys cannot bypass global limits (all testers share one daily cap; one project and one key per tester)
+
+**Input, output and headers**
+
+- [x] zod validation on body, query and params; unknown fields rejected on updates
+- [x] Body, field and page-size limits (512 kb body, 1 to 50 events per batch, long fields clipped, page size capped)
 - [x] helmet headers; CORS limited to exact origins; `Cache-Control: no-store`
 - [x] Central error handler with request ID; no internals to clients
-- [x] Keys and secrets never in logs, URLs or errors
-- [x] gitleaks in pre-commit; `.env` never committed
+- [x] CSP on the web app; no inline scripts
+- [x] TLS everywhere; HSTS on the web host (Vercel sends `max-age=63072000; includeSubDomains; preload`, checked 20 December)
+
+**Data**
+
+- [x] Redaction in SDK, API, worker and before AI, with adversarial tests
 - [x] Retention, per-issue cap, tester data deletion, demo reset
-- [x] gitleaks and `npm audit` in CI; Dependabot; Semgrep; Trivy; ZAP baseline
+- [x] Keys and secrets never in logs, URLs or errors; errors logged through an allow-list (no query values)
+- [ ] README lists what data is stored and redaction limits (Phase 8: the README is rewritten then)
+
+**AI**
+
+- [x] Untrusted-data prompts; no tools
+- [x] Schema validation; citations checked
+- [x] Explain limited and cached; same-project retrieval only
+- [x] Plain-text rendering
+
+**Supply chain and checks**
+
+- [x] gitleaks in CI and pre-commit; `.env` never committed; `.env.example` maintained (a test fails if a setting is missing from it)
+- [x] npm audit and Dependabot; high findings fixed or documented (0 found)
+- [x] Semgrep (OSS rules) in CI. No ESLint security plugin: Semgrep's JavaScript, TypeScript, Node.js and OWASP packs cover the same ground
+- [x] Trivy scan (filesystem: dependencies, config, secrets). No Docker image: Render builds the API from source with its Node runtime, so there is no image or user to scan
+- [x] OWASP ZAP baseline against a local instance before Release D (it was not run before Release A)
+- [x] Security review of every phase's changes (this file, updated each phase)
+
+**Secrets in a public repository**
+
+- [x] `.gitignore` and `.dockerignore` exist
+- [x] gitleaks works locally and in CI
+- [ ] GitHub secret scanning and push protection confirmed (owner checks in the repository settings; the API does not show it to us)
+- [x] Built web bundle searched for secrets (gitleaks and a pattern search on `apps/web/dist`, 20 December: nothing found)
+- [x] Logs checked for secrets (Phase 7.6)

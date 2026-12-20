@@ -71,6 +71,8 @@ const productionSafeEnv = envSchema.superRefine((env, ctx) => {
 
 export type Env = z.infer<typeof envSchema>;
 
+export const ENV_KEYS = Object.keys(envSchema.shape);
+
 export function loadEnv(source: NodeJS.ProcessEnv): Env {
   const result = productionSafeEnv.safeParse(source);
   if (!result.success) {
