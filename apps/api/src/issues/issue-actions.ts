@@ -105,6 +105,15 @@ export async function changeStatus(
         ...auditActor(actor),
       });
     }
+    if (!statusChanged && change.note) {
+      await writeAudit(manager, {
+        action: "issue.note_added",
+        projectId,
+        targetType: "issue",
+        targetId: issueId,
+        ...auditActor(actor),
+      });
+    }
     return { issue: toIssueView(issue), changed: statusChanged };
   });
 }

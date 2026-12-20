@@ -33,6 +33,11 @@ export function applyCoupon(cart: Cart): number {
   return subtotal(cart) * (1 - coupon.percent / 100);
 }
 
+export function previewTotal(cart: Cart): number {
+  const coupon = cart.coupon as { percent: number };
+  return Math.round(subtotal(cart) * (1 - coupon.percent / 100));
+}
+
 export function checkout(cart: Cart): { total: number } {
   return { total: applyCoupon(cart) };
 }

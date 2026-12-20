@@ -24,7 +24,10 @@
     "seed:events": "tsx --env-file-if-exists=../../.env src/scripts/seed-events.ts",
     "demo:reset": "tsx --env-file-if-exists=../../.env src/scripts/demo-reset.ts",
     "ai:reembed": "tsx --env-file-if-exists=../../.env src/scripts/reembed.ts",
-    "demo:ai": "tsx --env-file-if-exists=../../.env src/scripts/demo-ai.ts"
+    "demo:ai": "tsx --env-file-if-exists=../../.env src/scripts/demo-ai.ts",
+    "eval:ai": "tsx --env-file-if-exists=../../.env src/scripts/eval-ai.ts",
+    "eval:report": "tsx src/scripts/eval-report.ts",
+    "docs:routes": "tsx src/scripts/route-table.ts"
   },
   "dependencies": {
     "@tracepilot/ai": "^0.1.0",

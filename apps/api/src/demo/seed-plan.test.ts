@@ -38,7 +38,10 @@ describe("demo seed plan", () => {
     for (const plan of SEED_PLAN) {
       const [event] = await collectEvents({ ...plan, count: 1 }, now);
       const inApp = (event?.stack ?? []).filter(isInAppFrame);
-      for (const frame of inApp) expect(frame.file, plan.source).toMatch(/[\\/]demo[\\/]/);
+      for (const frame of inApp) {
+        expect(frame.file, plan.source).toMatch(/[\\/]demo[\\/]/);
+        expect(frame.file, plan.source).not.toMatch(/demo-reset/);
+      }
     }
   });
 

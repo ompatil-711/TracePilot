@@ -17,6 +17,7 @@ test-results/
 *.key
 
 # logs and local data
+.local/
 *.log
 *.dump
 .DS_Store

@@ -1,4 +1,5 @@
 import type { TracePilotClient } from "tracepilot-node";
+import { previewTotal, sampleCart } from "./sample-shop.js";
 
 class ShopError extends Error {
   constructor(name: string, message: string) {
@@ -127,6 +128,8 @@ function guardWarning(
 export type Incident = (client: TracePilotClient, index: number) => void;
 
 export const INCIDENTS = {
+  cartPreview: (client, index) =>
+    guard(client, () => previewTotal(sampleCart(`cart_${700_000 + index}`)), "GET /cart", "cart"),
   cartQuantity: (client) =>
     guard(client, () => updateCartQuantity("TEE-042", 120), "PATCH /cart/items", "cart"),
   webhookParse: (client, index) =>

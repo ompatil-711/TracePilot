@@ -36,6 +36,14 @@ export const SEED_PLAN: readonly SeedPlan[] = [
     resolvedDaysAgo: 2,
     note: "Login errors no longer copy the request body into the message.",
   },
+  {
+    source: "cartPreview",
+    count: 15,
+    fromDaysAgo: 13,
+    toDaysAgo: 8.5,
+    resolvedDaysAgo: 8,
+    note: "Fixed in 1.4.2: the cart page price preview crashed for carts without a coupon, because cart.coupon is undefined then. previewTotal now uses cart.coupon?.percent ?? 0, so no coupon means no discount.",
+  },
   { source: "cartQuantity", count: 9, fromDaysAgo: 10, toDaysAgo: 1 },
   {
     source: "webhookParse",
@@ -89,7 +97,8 @@ function captureFor(source: SeedPlan["source"]): Incident {
 }
 
 export function isShopFrame(frame: { file: string; inApp?: boolean }): boolean {
-  return frame.inApp === false || /[\\/]demo[\\/]/.test(frame.file);
+  if (frame.inApp === false) return true;
+  return /[\\/]demo[\\/]/.test(frame.file) && !/[\\/]demo-reset\.[jt]s$/.test(frame.file);
 }
 
 export function releaseAt(at: Date, now: Date): string {

@@ -13,6 +13,8 @@ import { silentLogger, TEST_QUEUE_PREFIX } from "../test/helpers.js";
 import {
   DEMO_RESET_JOB,
   DEMO_RESET_PATTERN,
+  RETENTION_JOB,
+  RETENTION_PATTERN,
   TESTER_CLEANUP_JOB,
   TESTER_CLEANUP_PATTERN,
   runMaintenanceJob,
@@ -68,14 +70,16 @@ describe("resetDemo", SEED_TIMEOUT, () => {
     expect(result).toEqual({ issues: SEED_PLAN.length, events: SEED_EVENTS });
 
     const issues = await db.getRepository(Issue).find({ order: { eventCount: "DESC" } });
-    expect(issues).toHaveLength(18);
+    expect(issues).toHaveLength(SEED_PLAN.length);
     expect(issues[0]).toMatchObject({ type: "TypeError", eventCount: 40, status: "open" });
     expect(issues[0]?.firstSeen.toISOString()).toBe("2026-11-29T12:00:00.000Z");
 
     const byType = (type: string) => issues.find((issue) => issue.type === type);
     expect(byType("LoginError")).toMatchObject({ status: "resolved", eventCount: 6 });
     expect(byType("SyntaxError")?.resolutionNote).toMatch(/webhook body/);
-    expect(await db.getRepository(IssueNote).countBy({ projectId, kind: "resolution" })).toBe(4);
+    expect(await db.getRepository(IssueNote).countBy({ projectId, kind: "resolution" })).toBe(
+      SEED_PLAN.filter((plan) => plan.note).length,
+    );
     expect(byType("ImageResizeWarning")).toMatchObject({ status: "ignored", level: "warning" });
     expect(byType("OrderLockError")).toMatchObject({
       status: "open",
@@ -155,11 +159,12 @@ describe("maintenance", SEED_TIMEOUT, () => {
       prefix: TEST_QUEUE_PREFIX,
     });
     const schedulers = await second.queue.getJobSchedulers();
-    expect(schedulers).toHaveLength(2);
+    expect(schedulers).toHaveLength(3);
     expect(schedulers).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ key: DEMO_RESET_JOB, pattern: DEMO_RESET_PATTERN }),
         expect.objectContaining({ key: TESTER_CLEANUP_JOB, pattern: TESTER_CLEANUP_PATTERN }),
+        expect.objectContaining({ key: RETENTION_JOB, pattern: RETENTION_PATTERN }),
       ]),
     );
     await second.queue.obliterate({ force: true });

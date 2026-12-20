@@ -6,12 +6,15 @@ import { findDemoProject } from "../demo/demo-project.js";
 import { applyDemoAiFile } from "../demo/demo-ai.js";
 import { resetDemo } from "../demo/demo-reset.js";
 import { deleteExpiredTesters } from "../admin/tester-cleanup.js";
+import { runRetention } from "../retention/retention.js";
 
 export const MAINTENANCE_QUEUE = "maintenance";
 export const DEMO_RESET_JOB = "demo-reset";
 export const DEMO_RESET_PATTERN = "0 3 * * *";
 export const TESTER_CLEANUP_JOB = "tester-cleanup";
 export const TESTER_CLEANUP_PATTERN = "15 * * * *";
+export const RETENTION_JOB = "retention";
+export const RETENTION_PATTERN = "45 2 * * *";
 
 export interface MaintenanceDeps {
   db: DataSource;
@@ -30,6 +33,10 @@ export async function runMaintenanceJob(db: DataSource, logger: Logger, name: st
   if (name === TESTER_CLEANUP_JOB) {
     const deleted = await deleteExpiredTesters(db);
     if (deleted > 0) logger.info({ deleted }, "Expired testers deleted");
+    return;
+  }
+  if (name === RETENTION_JOB) {
+    logger.info(await runRetention(db), "Retention job finished");
     return;
   }
   if (name !== DEMO_RESET_JOB) return;
@@ -56,6 +63,11 @@ export async function startMaintenance({
     TESTER_CLEANUP_JOB,
     { pattern: TESTER_CLEANUP_PATTERN, tz: "UTC" },
     { name: TESTER_CLEANUP_JOB, opts: { removeOnComplete: 10, removeOnFail: 20 } },
+  );
+  await queue.upsertJobScheduler(
+    RETENTION_JOB,
+    { pattern: RETENTION_PATTERN, tz: "UTC" },
+    { name: RETENTION_JOB, opts: { removeOnComplete: 10, removeOnFail: 20 } },
   );
   const worker = new Worker(
     MAINTENANCE_QUEUE,

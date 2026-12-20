@@ -3,6 +3,7 @@ import type { DataSource } from "typeorm";
 import type { LlmProvider } from "@tracepilot/ai";
 import { explainIssue, getExplainState } from "../ai/explain-issue.js";
 import { findSimilarIssues } from "../ai/similar-issues.js";
+import { writeAudit } from "../audit/audit.js";
 import { authOf } from "../auth/require-auth.js";
 import type { ProjectRole } from "../db/entities/project-member.js";
 import { forbidden } from "../http/errors.js";
@@ -79,6 +80,15 @@ export function issuesRouter(db: DataSource, ai: IssueAiOptions = {}): Router {
     const { project } = projectAccessOf(req);
     const { issueId } = validate(issueParams, req.params);
     const result = await explainIssue(explainDeps, project.id, issueId);
+    if (!result.cached) {
+      await writeAudit(db.manager, {
+        action: "ai.explanation_generated",
+        actorId: authOf(req).user.id,
+        projectId: project.id,
+        targetType: "issue",
+        targetId: issueId,
+      });
+    }
     req.log.info(
       { issueId, cached: result.cached, droppedCitations: result.droppedCitations },
       "AI explanation served",

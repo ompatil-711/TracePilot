@@ -141,6 +141,12 @@ export class AuthService {
       });
     } catch (error) {
       if (isUniqueViolation(error)) throw conflict("An account with this email already exists");
+      if (error instanceof AppError && error.code === "INVALID_INVITE") {
+        await writeAudit(this.db.manager, {
+          action: "auth.signup_refused",
+          ipHash: hashIp(this.keys.ipKey, meta.ip),
+        });
+      }
       throw error;
     }
   }
@@ -166,6 +172,7 @@ export class AuthService {
     }
 
     if (isExpired(user)) {
+      await writeAudit(this.db.manager, { action: "auth.login_expired", actorId: user.id, ipHash });
       throw new AppError(403, "ACCOUNT_EXPIRED", "This tester account has expired");
     }
 

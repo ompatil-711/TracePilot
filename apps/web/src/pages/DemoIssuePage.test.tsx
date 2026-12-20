@@ -186,7 +186,7 @@ describe("DemoIssuePage", () => {
           explanation: {
             id: "x1",
             model: "gemini-3.5-flash",
-            promptVersion: "explain-v2",
+            promptVersion: "explain-v3",
             pregenerated: true,
             createdAt: "2026-12-19T10:00:00.000Z",
             explanation: {

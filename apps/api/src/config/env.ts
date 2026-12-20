@@ -38,7 +38,7 @@ const envSchema = z.object({
   RENDER_GIT_COMMIT: z.string().max(100).optional(),
   AI_PROVIDER: z.enum(AI_PROVIDERS).default("off"),
   AI_EMBED_MODEL: z.string().min(1).max(100).default("gemini-embedding-001"),
-  AI_LLM_MODEL: z.string().min(1).max(100).default("gemini-3.5-flash"),
+  AI_LLM_MODEL: z.string().min(1).max(100).default("gemini-3.5-flash-lite"),
   GEMINI_API_KEY: z.preprocess(
     (value) => (value === "" ? undefined : value),
     z.string().min(20).max(200).optional(),

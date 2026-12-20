@@ -34,19 +34,111 @@ Last update: Phase 5.2 (admin page), 12 December 2026.
 
 ## Authorisation
 
-- Routers mount the login check for every route they hold, so a new route is protected unless it is deliberately public. Public routes: `/health`, `/ready`, `/v1/auth/signup`, `/v1/auth/login`, `/v1/auth/refresh`, `/v1/auth/logout`.
-- Project routes declare a minimum role: viewer < member < owner. Read needs viewer; rename, delete and key management need owner.
-- Admin routes (`/v1/admin`) need the site owner: the router applies the login check and `requireOwner` to every route it holds. Testers get 403. Failed-job reasons are redacted and event data is never returned.
-- A user who is not a member gets 404, so a project's existence is not revealed. A member with too low a role gets 403.
-- Ingest will use API keys (`X-Api-Key`), checked by hash; revoked and unknown keys are refused the same way.
+- Deny by default: every router mounts its check (login, API key, demo session, site owner or project role) for all the routes it holds, so a new route is protected unless it is deliberately public.
+- Project roles: viewer < member < owner. A signed-in user who is not a member gets 404, so a project's existence is not revealed; a member with too low a role gets 403.
+- Admin routes need the site owner; testers get 403. Failed-job reasons are redacted and event data is never returned.
+- Demo sessions see only the demo project: a real project's issue id through a demo route gives 404.
+- Ingest uses project API keys (`X-Api-Key`), checked by hash; revoked and unknown keys are refused the same way.
+- The table below is the source of truth (`apps/api/src/http/route-policy.ts`). `route-policy.test.ts` fails if the app serves a route that is not in it, or the other way round, and calls every route as eight callers (anonymous, API key, demo session, site owner, project member, project viewer, a tester from another project, an expired tester) to check that exactly the listed callers pass. Regenerate this table with `npm run docs:routes -w apps/api`.
+
+<!-- route-table:start -->
+
+| Access           | Who passes                                                         |
+| ---------------- | ------------------------------------------------------------------ |
+| `public`         | Anyone. Rate limited where it matters.                             |
+| `api_key`        | A valid, unrevoked project API key (x-api-key). Not a user login.  |
+| `demo`           | A live demo session cookie. Sees only the demo project.            |
+| `signed_in`      | Any signed-in, unexpired user (site owner or tester).              |
+| `site_owner`     | The single site owner. Testers get 403.                            |
+| `project_viewer` | Member of this project with role viewer or above. Others get 404.  |
+| `project_member` | Member of this project with role member or above. Viewers get 403. |
+| `project_owner`  | Owner of this project. Members and viewers get 403.                |
+
+| Method | Path                                       | Access           | Why                                                 | Audit log                                                               |
+| ------ | ------------------------------------------ | ---------------- | --------------------------------------------------- | ----------------------------------------------------------------------- |
+| GET    | `/health`                                  | `public`         | Liveness check for the host                         | read only                                                               |
+| GET    | `/ready`                                   | `public`         | Readiness check (database and Redis)                | read only                                                               |
+| POST   | `/v1/ingest`                               | `api_key`        | SDK sends events                                    | none: High volume; counted per day in usage counters                    |
+| POST   | `/v1/auth/signup`                          | `public`         | Needs a valid invite code                           | `auth.signup`, `auth.signup_refused`                                    |
+| POST   | `/v1/auth/login`                           | `public`         | Rate limited per email and IP                       | `auth.login`, `auth.login_failed`, `auth.login_expired`                 |
+| POST   | `/v1/auth/refresh`                         | `public`         | Needs the refresh cookie                            | `auth.refresh_reuse_detected`                                           |
+| POST   | `/v1/auth/logout`                          | `public`         | Ends the cookie's session                           | `auth.logout`                                                           |
+| GET    | `/v1/me`                                   | `signed_in`      | Own account                                         | read only                                                               |
+| GET    | `/v1/me/ai`                                | `signed_in`      | Own AI access state                                 | read only                                                               |
+| POST   | `/v1/me/ai-consent`                        | `signed_in`      | Own consent                                         | `ai.consent_given`                                                      |
+| DELETE | `/v1/me/ai-consent`                        | `signed_in`      | Withdraw own consent                                | `ai.consent_withdrawn`                                                  |
+| GET    | `/v1/projects`                             | `signed_in`      | Lists only own projects                             | read only                                                               |
+| POST   | `/v1/projects`                             | `signed_in`      | Creates a project the caller owns                   | `project.created`                                                       |
+| GET    | `/v1/projects/:id`                         | `project_viewer` | Project details                                     | read only                                                               |
+| GET    | `/v1/projects/:id/stats`                   | `project_viewer` | Dashboard numbers                                   | read only                                                               |
+| PATCH  | `/v1/projects/:id`                         | `project_owner`  | Rename or change settings                           | `project.renamed`                                                       |
+| DELETE | `/v1/projects/:id`                         | `project_owner`  | Deletes all its data                                | `project.deleted`                                                       |
+| GET    | `/v1/projects/:id/keys`                    | `project_owner`  | Key prefixes only                                   | read only                                                               |
+| POST   | `/v1/projects/:id/keys`                    | `project_owner`  | Key shown once                                      | `api_key.created`                                                       |
+| DELETE | `/v1/projects/:id/keys/:keyId`             | `project_owner`  | Revoke a key                                        | `api_key.revoked`                                                       |
+| GET    | `/v1/projects/:id/issues`                  | `project_viewer` | Issue list                                          | read only                                                               |
+| GET    | `/v1/projects/:id/issues/:issueId`         | `project_viewer` | Issue detail                                        | read only                                                               |
+| GET    | `/v1/projects/:id/issues/:issueId/similar` | `project_viewer` | Similar issues in the same project only             | read only                                                               |
+| GET    | `/v1/projects/:id/issues/:issueId/explain` | `project_viewer` | Stored explanation; never calls the AI              | read only                                                               |
+| POST   | `/v1/projects/:id/issues/:issueId/explain` | `project_member` | May call the AI; also needs the AI gates and limits | `ai.explanation_generated`                                              |
+| PATCH  | `/v1/projects/:id/issues/:issueId`         | `project_member` | Resolve, ignore, reopen                             | `issue.resolved`, `issue.ignored`, `issue.reopened`, `issue.note_added` |
+| POST   | `/v1/projects/:id/issues/:issueId/notes`   | `project_member` | Add a note                                          | `issue.note_added`                                                      |
+| GET    | `/v1/admin/invites`                        | `site_owner`     | Invite list                                         | read only                                                               |
+| POST   | `/v1/admin/invites`                        | `site_owner`     | Code shown once                                     | `invite.created`                                                        |
+| DELETE | `/v1/admin/invites/:inviteId`              | `site_owner`     | Cancel an invite                                    | `invite.cancelled`                                                      |
+| GET    | `/v1/admin/testers`                        | `site_owner`     | Tester list                                         | read only                                                               |
+| PATCH  | `/v1/admin/testers/:userId`                | `site_owner`     | AI permission or expiry for a tester                | `tester.ai_allowed`, `tester.ai_removed`                                |
+| DELETE | `/v1/admin/testers/:userId`                | `site_owner`     | Delete a tester and their data                      | `tester.deleted`                                                        |
+| GET    | `/v1/admin/usage`                          | `site_owner`     | Usage and testers                                   | read only                                                               |
+| GET    | `/v1/admin/queue`                          | `site_owner`     | Queue health                                        | read only                                                               |
+| GET    | `/v1/admin/switches`                       | `site_owner`     | Kill switches                                       | read only                                                               |
+| PATCH  | `/v1/admin/switches`                       | `site_owner`     | Turn features on or off                             | `switch.turned_on`, `switch.turned_off`                                 |
+| POST   | `/v1/demo/session`                         | `public`         | Starts a demo; sessions per IP limited              | none: Anonymous; limited per IP and kept in demo_sessions               |
+| GET    | `/v1/demo/session`                         | `demo`           | Own demo session                                    | read only                                                               |
+| DELETE | `/v1/demo/session`                         | `demo`           | End own demo session                                | none: Ends the visitor's own demo session only                          |
+| GET    | `/v1/demo/scenarios`                       | `demo`           | Scenario list                                       | read only                                                               |
+| GET    | `/v1/demo/stats`                           | `demo`           | Demo dashboard numbers                              | read only                                                               |
+| GET    | `/v1/demo/issues`                          | `demo`           | Demo issues only                                    | read only                                                               |
+| GET    | `/v1/demo/issues/:issueId`                 | `demo`           | Demo issue detail                                   | read only                                                               |
+| GET    | `/v1/demo/issues/:issueId/similar`         | `demo`           | Stored vectors; no AI call                          | read only                                                               |
+| GET    | `/v1/demo/issues/:issueId/explain`         | `demo`           | Pre-generated answer; no AI call                    | read only                                                               |
+| PATCH  | `/v1/demo/issues/:issueId`                 | `demo`           | Limited actions per session                         | `issue.resolved`, `issue.ignored`, `issue.reopened`, `issue.note_added` |
+| POST   | `/v1/demo/issues/:issueId/notes`           | `demo`           | Limited notes per session                           | `issue.note_added`                                                      |
+| POST   | `/v1/demo/scenarios/:id/trigger`           | `demo`           | Limited triggers per session and per day            | none: Sends made-up sample events; limited per session and per day      |
+
+<!-- route-table:end -->
 
 ## Audit log
 
-Written for: signup, login, failed login, refresh reuse, logout, project created, renamed and deleted, API key created and revoked, owner created, invite created and cancelled, switch turned on and off. IP addresses are stored only as an HMAC.
+- Every route that changes something declares the audit actions it writes, or why it writes none (the "Audit log" column above). A test fails if a changing route has neither, and runs a real request for every declared action to check that the row is written.
+- Written outside routes: `owner.created` and `invite.created` (command line), `tester.expired_deleted` (hourly cleanup job).
+- Failed attempts are recorded too: `auth.login_failed`, `auth.login_expired`, `auth.signup_refused`, `auth.refresh_reuse_detected`.
+- `ai.explanation_generated` records each time an issue's redacted data was sent to the AI provider (cached answers are not recorded).
+- Rows hold ids only: actor, project, target type and id, and the IP address as an HMAC. The test checks that no API key, invite code, password or email ends up in a row. Deleting a user or project keeps their audit rows (the reference becomes empty).
+- Not recorded on purpose: ingest (high volume; daily counters instead), demo sessions and triggers (anonymous, limited), routine token refresh, reads.
+
+## Data retention
+
+A daily job (`retention`, 02:45 UTC, `apps/api/src/retention/retention.ts`) deletes in batches of 5,000 rows, so no single statement holds long locks. Running it twice changes nothing the second time.
+
+| Data                               | Kept for                                            | How                                                                                               |
+| ---------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Events                             | The project's `retention_days`: owner 30, tester 7  | Deleted by `occurred_at`; the issue and its resolution note stay                                  |
+| Event details                      | Newest 100 events per issue                         | Older events lose stack and context (`pruned = true`); message and ids stay                       |
+| Demo project                       | Rebuilt every night                                 | Skipped by the retention job; the demo reset deletes and re-seeds it                              |
+| Tester accounts and their projects | 7 days                                              | Hourly tester cleanup deletes the user, projects, events and counters                             |
+| Refresh tokens                     | 1 day after the newest token in the sign-in expires | Whole sign-in family deleted at once, so the login time used by idle logout is never half-deleted |
+| Unused invites                     | 30 days after expiry                                | Used invites stay; `auth.signup` audit rows point at them                                         |
+| Usage counters                     | 35 days                                             | Only today's counters are read                                                                    |
+| Audit log                          | 180 days                                            | Long enough to look back over an incident                                                         |
+| Failed queue jobs                  | 7 days                                              | BullMQ `removeOnFail`; payloads are already redacted                                              |
+| Demo sessions                      | Until the nightly demo reset after they expire      |                                                                                                   |
+
+Data already sent to Google for AI explanations is outside this; testers are told to use test data only.
 
 ## Known limits
 
-- Rate-limit counters live in memory: they reset on restart and are not shared between instances. Acceptable with one instance; move to Redis when the queue arrives (Phase 2).
+- Login, signup and refresh rate-limit counters live in memory: they reset on restart and are not shared between instances. Acceptable with one instance. Demo limits are in Redis.
 - Two refreshes sent at the same moment with the same token end the session (treated as reuse). The web app must share one refresh call.
 - Per-email login limits can be used to block a known user's login for 15 minutes. Accepted for an invite-only app.
 - The ZAP scan, Semgrep, Trivy and Dependabot are not set up yet (Phase 7).
@@ -67,4 +159,5 @@ Written for: signup, login, failed login, refresh reuse, logout, project created
 - [x] Central error handler with request ID; no internals to clients
 - [x] Keys and secrets never in logs, URLs or errors
 - [x] gitleaks in pre-commit; `.env` never committed
+- [x] Retention, per-issue cap, tester data deletion, demo reset
 - [ ] gitleaks and `npm audit` in CI; Dependabot; Semgrep; Trivy; ZAP baseline

@@ -5,6 +5,7 @@ import {
   DATA_OPEN,
   modelAnswerSchema,
   resolveCitations,
+  stripRefs,
   type ExplainEvidence,
   type ExplainIssueInput,
 } from "./explain.js";
@@ -104,6 +105,27 @@ describe("resolveCitations", () => {
       },
     ]);
     expect(dropped).toBe(3);
+  });
+
+  it("keeps internal refs out of the text the user reads", () => {
+    const { explanation } = resolveCitations(
+      {
+        ...answer([{ ref: "E1", why: "Same crash." }]),
+        summary: "Same crash as E1.",
+        suggestedFixes: ["Use optional chaining, similar to the fix in E1.", "Read E2 and e3 too."],
+      },
+      evidence,
+    );
+    expect(explanation.summary).toBe("Same crash as a past issue.");
+    expect(explanation.suggestedFixes).toEqual([
+      "Use optional chaining, similar to a past issue.",
+      "Read a past issue and a past issue too.",
+    ]);
+    expect(stripRefs("HTTP E404 and BE1 stay")).toBe("HTTP E404 and BE1 stay");
+    expect(stripRefs("Same as past issue E1 and the past E2.")).toBe(
+      "Same as a past issue and a past issue.",
+    );
+    expect(explanation.citations[0]?.why).toBe("Same crash.");
   });
 
   it("accepts an answer without citations and refuses a bad shape", () => {

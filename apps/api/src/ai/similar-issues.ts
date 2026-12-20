@@ -3,7 +3,7 @@ import { ISSUE_STATUSES, type IssueStatus } from "../db/entities/issue.js";
 import { notFound } from "../http/errors.js";
 
 export const SIMILAR_LIMIT = 5;
-export const MIN_SIMILARITY = 0.85;
+export const MIN_SIMILARITY = 0.89;
 export const RESOLUTION_PREVIEW = 300;
 
 export interface SimilarIssue {

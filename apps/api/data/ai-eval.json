@@ -1,0 +1,1456 @@
+{
+ "version": 1,
+ "generatedAt": "2026-12-20T07:37:32.969Z",
+ "embedModel": "gemini-embedding-001",
+ "promptVersion": "explain-v3",
+ "pastIssues": 15,
+ "queries": 14,
+ "retrieval": {
+  "hitAt1": 1,
+  "hitAt3": 1,
+  "hitAt3AboveThreshold": 1,
+  "current": {
+   "threshold": 0.89,
+   "precision": 0.9,
+   "recall": 1,
+   "f1": 0.9473684210526316,
+   "noMatchClean": 0.8
+  },
+  "best": {
+   "threshold": 0.89,
+   "precision": 0.9,
+   "recall": 1,
+   "f1": 0.9473684210526316,
+   "noMatchClean": 0.8
+  },
+  "usedThreshold": 0.89,
+  "sweep": [
+   {
+    "threshold": 0.6,
+    "precision": 0.04285714285714286,
+    "recall": 1,
+    "f1": 0.0821917808219178,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.61,
+    "precision": 0.04285714285714286,
+    "recall": 1,
+    "f1": 0.0821917808219178,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.62,
+    "precision": 0.04285714285714286,
+    "recall": 1,
+    "f1": 0.0821917808219178,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.63,
+    "precision": 0.04285714285714286,
+    "recall": 1,
+    "f1": 0.0821917808219178,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.64,
+    "precision": 0.04285714285714286,
+    "recall": 1,
+    "f1": 0.0821917808219178,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.65,
+    "precision": 0.04285714285714286,
+    "recall": 1,
+    "f1": 0.0821917808219178,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.66,
+    "precision": 0.04285714285714286,
+    "recall": 1,
+    "f1": 0.0821917808219178,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.67,
+    "precision": 0.04285714285714286,
+    "recall": 1,
+    "f1": 0.0821917808219178,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.68,
+    "precision": 0.04285714285714286,
+    "recall": 1,
+    "f1": 0.0821917808219178,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.69,
+    "precision": 0.04285714285714286,
+    "recall": 1,
+    "f1": 0.0821917808219178,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.7,
+    "precision": 0.04285714285714286,
+    "recall": 1,
+    "f1": 0.0821917808219178,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.71,
+    "precision": 0.04285714285714286,
+    "recall": 1,
+    "f1": 0.0821917808219178,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.72,
+    "precision": 0.04285714285714286,
+    "recall": 1,
+    "f1": 0.0821917808219178,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.73,
+    "precision": 0.0430622009569378,
+    "recall": 1,
+    "f1": 0.08256880733944956,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.74,
+    "precision": 0.043689320388349516,
+    "recall": 1,
+    "f1": 0.08372093023255814,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.75,
+    "precision": 0.04390243902439024,
+    "recall": 1,
+    "f1": 0.08411214953271028,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.76,
+    "precision": 0.045454545454545456,
+    "recall": 1,
+    "f1": 0.08695652173913045,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.77,
+    "precision": 0.04712041884816754,
+    "recall": 1,
+    "f1": 0.09,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.78,
+    "precision": 0.05806451612903226,
+    "recall": 1,
+    "f1": 0.10975609756097561,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.79,
+    "precision": 0.072,
+    "recall": 1,
+    "f1": 0.1343283582089552,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.8,
+    "precision": 0.0989010989010989,
+    "recall": 1,
+    "f1": 0.17999999999999997,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.81,
+    "precision": 0.1323529411764706,
+    "recall": 1,
+    "f1": 0.23376623376623376,
+    "noMatchClean": 0
+   },
+   {
+    "threshold": 0.82,
+    "precision": 0.24324324324324326,
+    "recall": 1,
+    "f1": 0.391304347826087,
+    "noMatchClean": 0.2
+   },
+   {
+    "threshold": 0.83,
+    "precision": 0.36,
+    "recall": 1,
+    "f1": 0.5294117647058824,
+    "noMatchClean": 0.6
+   },
+   {
+    "threshold": 0.84,
+    "precision": 0.47368421052631576,
+    "recall": 1,
+    "f1": 0.6428571428571429,
+    "noMatchClean": 0.6
+   },
+   {
+    "threshold": 0.85,
+    "precision": 0.5294117647058824,
+    "recall": 1,
+    "f1": 0.6923076923076924,
+    "noMatchClean": 0.6
+   },
+   {
+    "threshold": 0.86,
+    "precision": 0.6923076923076923,
+    "recall": 1,
+    "f1": 0.8181818181818181,
+    "noMatchClean": 0.6
+   },
+   {
+    "threshold": 0.87,
+    "precision": 0.75,
+    "recall": 1,
+    "f1": 0.8571428571428571,
+    "noMatchClean": 0.6
+   },
+   {
+    "threshold": 0.88,
+    "precision": 0.8181818181818182,
+    "recall": 1,
+    "f1": 0.9,
+    "noMatchClean": 0.6
+   },
+   {
+    "threshold": 0.89,
+    "precision": 0.9,
+    "recall": 1,
+    "f1": 0.9473684210526316,
+    "noMatchClean": 0.8
+   },
+   {
+    "threshold": 0.9,
+    "precision": 1,
+    "recall": 0.8888888888888888,
+    "f1": 0.9411764705882353,
+    "noMatchClean": 1
+   },
+   {
+    "threshold": 0.91,
+    "precision": 1,
+    "recall": 0.8888888888888888,
+    "f1": 0.9411764705882353,
+    "noMatchClean": 1
+   },
+   {
+    "threshold": 0.92,
+    "precision": 1,
+    "recall": 0.4444444444444444,
+    "f1": 0.6153846153846153,
+    "noMatchClean": 1
+   },
+   {
+    "threshold": 0.93,
+    "precision": 1,
+    "recall": 0.3333333333333333,
+    "f1": 0.5,
+    "noMatchClean": 1
+   },
+   {
+    "threshold": 0.94,
+    "precision": 1,
+    "recall": 0.1111111111111111,
+    "f1": 0.19999999999999998,
+    "noMatchClean": 1
+   },
+   {
+    "threshold": 0.95,
+    "precision": 0,
+    "recall": 0,
+    "f1": 0,
+    "noMatchClean": 1
+   }
+  ],
+  "cases": [
+   {
+    "queryId": "Q01",
+    "expected": "P01",
+    "ranked": [
+     {
+      "id": "P01",
+      "similarity": 0.912
+     },
+     {
+      "id": "P10",
+      "similarity": 0.876
+     },
+     {
+      "id": "P08",
+      "similarity": 0.844
+     },
+     {
+      "id": "P12",
+      "similarity": 0.837
+     },
+     {
+      "id": "P07",
+      "similarity": 0.819
+     },
+     {
+      "id": "P06",
+      "similarity": 0.816
+     },
+     {
+      "id": "P11",
+      "similarity": 0.816
+     },
+     {
+      "id": "P03",
+      "similarity": 0.814
+     },
+     {
+      "id": "P13",
+      "similarity": 0.814
+     },
+     {
+      "id": "P15",
+      "similarity": 0.811
+     },
+     {
+      "id": "P05",
+      "similarity": 0.795
+     },
+     {
+      "id": "P02",
+      "similarity": 0.787
+     },
+     {
+      "id": "P04",
+      "similarity": 0.783
+     },
+     {
+      "id": "P09",
+      "similarity": 0.782
+     },
+     {
+      "id": "P14",
+      "similarity": 0.75
+     }
+    ]
+   },
+   {
+    "queryId": "Q02",
+    "expected": "P02",
+    "ranked": [
+     {
+      "id": "P02",
+      "similarity": 0.912
+     },
+     {
+      "id": "P08",
+      "similarity": 0.822
+     },
+     {
+      "id": "P05",
+      "similarity": 0.8
+     },
+     {
+      "id": "P04",
+      "similarity": 0.792
+     },
+     {
+      "id": "P12",
+      "similarity": 0.792
+     },
+     {
+      "id": "P11",
+      "similarity": 0.79
+     },
+     {
+      "id": "P10",
+      "similarity": 0.789
+     },
+     {
+      "id": "P15",
+      "similarity": 0.786
+     },
+     {
+      "id": "P01",
+      "similarity": 0.785
+     },
+     {
+      "id": "P03",
+      "similarity": 0.785
+     },
+     {
+      "id": "P09",
+      "similarity": 0.784
+     },
+     {
+      "id": "P06",
+      "similarity": 0.778
+     },
+     {
+      "id": "P13",
+      "similarity": 0.776
+     },
+     {
+      "id": "P07",
+      "similarity": 0.761
+     },
+     {
+      "id": "P14",
+      "similarity": 0.756
+     }
+    ]
+   },
+   {
+    "queryId": "Q03",
+    "expected": "P05",
+    "ranked": [
+     {
+      "id": "P05",
+      "similarity": 0.899
+     },
+     {
+      "id": "P01",
+      "similarity": 0.828
+     },
+     {
+      "id": "P09",
+      "similarity": 0.826
+     },
+     {
+      "id": "P11",
+      "similarity": 0.818
+     },
+     {
+      "id": "P13",
+      "similarity": 0.816
+     },
+     {
+      "id": "P07",
+      "similarity": 0.815
+     },
+     {
+      "id": "P03",
+      "similarity": 0.807
+     },
+     {
+      "id": "P10",
+      "similarity": 0.806
+     },
+     {
+      "id": "P02",
+      "similarity": 0.805
+     },
+     {
+      "id": "P08",
+      "similarity": 0.805
+     },
+     {
+      "id": "P12",
+      "similarity": 0.798
+     },
+     {
+      "id": "P04",
+      "similarity": 0.797
+     },
+     {
+      "id": "P14",
+      "similarity": 0.793
+     },
+     {
+      "id": "P15",
+      "similarity": 0.791
+     },
+     {
+      "id": "P06",
+      "similarity": 0.79
+     }
+    ]
+   },
+   {
+    "queryId": "Q04",
+    "expected": "P06",
+    "ranked": [
+     {
+      "id": "P06",
+      "similarity": 0.925
+     },
+     {
+      "id": "P08",
+      "similarity": 0.816
+     },
+     {
+      "id": "P12",
+      "similarity": 0.812
+     },
+     {
+      "id": "P07",
+      "similarity": 0.806
+     },
+     {
+      "id": "P01",
+      "similarity": 0.8
+     },
+     {
+      "id": "P11",
+      "similarity": 0.795
+     },
+     {
+      "id": "P15",
+      "similarity": 0.795
+     },
+     {
+      "id": "P10",
+      "similarity": 0.79
+     },
+     {
+      "id": "P13",
+      "similarity": 0.787
+     },
+     {
+      "id": "P09",
+      "similarity": 0.786
+     },
+     {
+      "id": "P03",
+      "similarity": 0.783
+     },
+     {
+      "id": "P04",
+      "similarity": 0.778
+     },
+     {
+      "id": "P02",
+      "similarity": 0.765
+     },
+     {
+      "id": "P05",
+      "similarity": 0.748
+     },
+     {
+      "id": "P14",
+      "similarity": 0.728
+     }
+    ]
+   },
+   {
+    "queryId": "Q05",
+    "expected": "P10",
+    "ranked": [
+     {
+      "id": "P10",
+      "similarity": 0.914
+     },
+     {
+      "id": "P01",
+      "similarity": 0.86
+     },
+     {
+      "id": "P08",
+      "similarity": 0.83
+     },
+     {
+      "id": "P07",
+      "similarity": 0.81
+     },
+     {
+      "id": "P04",
+      "similarity": 0.807
+     },
+     {
+      "id": "P06",
+      "similarity": 0.807
+     },
+     {
+      "id": "P15",
+      "similarity": 0.804
+     },
+     {
+      "id": "P11",
+      "similarity": 0.799
+     },
+     {
+      "id": "P12",
+      "similarity": 0.798
+     },
+     {
+      "id": "P03",
+      "similarity": 0.796
+     },
+     {
+      "id": "P13",
+      "similarity": 0.793
+     },
+     {
+      "id": "P09",
+      "similarity": 0.776
+     },
+     {
+      "id": "P02",
+      "similarity": 0.774
+     },
+     {
+      "id": "P05",
+      "similarity": 0.773
+     },
+     {
+      "id": "P14",
+      "similarity": 0.733
+     }
+    ]
+   },
+   {
+    "queryId": "Q06",
+    "expected": "P04",
+    "ranked": [
+     {
+      "id": "P04",
+      "similarity": 0.936
+     },
+     {
+      "id": "P11",
+      "similarity": 0.821
+     },
+     {
+      "id": "P10",
+      "similarity": 0.815
+     },
+     {
+      "id": "P12",
+      "similarity": 0.812
+     },
+     {
+      "id": "P15",
+      "similarity": 0.8
+     },
+     {
+      "id": "P08",
+      "similarity": 0.796
+     },
+     {
+      "id": "P02",
+      "similarity": 0.777
+     },
+     {
+      "id": "P06",
+      "similarity": 0.777
+     },
+     {
+      "id": "P09",
+      "similarity": 0.775
+     },
+     {
+      "id": "P14",
+      "similarity": 0.775
+     },
+     {
+      "id": "P13",
+      "similarity": 0.771
+     },
+     {
+      "id": "P03",
+      "similarity": 0.766
+     },
+     {
+      "id": "P05",
+      "similarity": 0.764
+     },
+     {
+      "id": "P01",
+      "similarity": 0.755
+     },
+     {
+      "id": "P07",
+      "similarity": 0.751
+     }
+    ]
+   },
+   {
+    "queryId": "Q07",
+    "expected": "P11",
+    "ranked": [
+     {
+      "id": "P11",
+      "similarity": 0.94
+     },
+     {
+      "id": "P04",
+      "similarity": 0.851
+     },
+     {
+      "id": "P15",
+      "similarity": 0.84
+     },
+     {
+      "id": "P03",
+      "similarity": 0.83
+     },
+     {
+      "id": "P12",
+      "similarity": 0.829
+     },
+     {
+      "id": "P01",
+      "similarity": 0.819
+     },
+     {
+      "id": "P05",
+      "similarity": 0.819
+     },
+     {
+      "id": "P08",
+      "similarity": 0.816
+     },
+     {
+      "id": "P02",
+      "similarity": 0.812
+     },
+     {
+      "id": "P10",
+      "similarity": 0.81
+     },
+     {
+      "id": "P06",
+      "similarity": 0.8
+     },
+     {
+      "id": "P14",
+      "similarity": 0.794
+     },
+     {
+      "id": "P07",
+      "similarity": 0.783
+     },
+     {
+      "id": "P09",
+      "similarity": 0.783
+     },
+     {
+      "id": "P13",
+      "similarity": 0.776
+     }
+    ]
+   },
+   {
+    "queryId": "Q08",
+    "expected": "P09",
+    "ranked": [
+     {
+      "id": "P09",
+      "similarity": 0.934
+     },
+     {
+      "id": "P13",
+      "similarity": 0.854
+     },
+     {
+      "id": "P05",
+      "similarity": 0.797
+     },
+     {
+      "id": "P07",
+      "similarity": 0.797
+     },
+     {
+      "id": "P08",
+      "similarity": 0.797
+     },
+     {
+      "id": "P10",
+      "similarity": 0.79
+     },
+     {
+      "id": "P06",
+      "similarity": 0.788
+     },
+     {
+      "id": "P15",
+      "similarity": 0.788
+     },
+     {
+      "id": "P01",
+      "similarity": 0.787
+     },
+     {
+      "id": "P02",
+      "similarity": 0.784
+     },
+     {
+      "id": "P12",
+      "similarity": 0.783
+     },
+     {
+      "id": "P04",
+      "similarity": 0.774
+     },
+     {
+      "id": "P03",
+      "similarity": 0.77
+     },
+     {
+      "id": "P11",
+      "similarity": 0.77
+     },
+     {
+      "id": "P14",
+      "similarity": 0.755
+     }
+    ]
+   },
+   {
+    "queryId": "N01",
+    "expected": null,
+    "ranked": [
+     {
+      "id": "P01",
+      "similarity": 0.884
+     },
+     {
+      "id": "P13",
+      "similarity": 0.857
+     },
+     {
+      "id": "P10",
+      "similarity": 0.855
+     },
+     {
+      "id": "P08",
+      "similarity": 0.829
+     },
+     {
+      "id": "P12",
+      "similarity": 0.818
+     },
+     {
+      "id": "P07",
+      "similarity": 0.81
+     },
+     {
+      "id": "P15",
+      "similarity": 0.81
+     },
+     {
+      "id": "P06",
+      "similarity": 0.809
+     },
+     {
+      "id": "P03",
+      "similarity": 0.796
+     },
+     {
+      "id": "P11",
+      "similarity": 0.79
+     },
+     {
+      "id": "P09",
+      "similarity": 0.782
+     },
+     {
+      "id": "P05",
+      "similarity": 0.778
+     },
+     {
+      "id": "P04",
+      "similarity": 0.775
+     },
+     {
+      "id": "P02",
+      "similarity": 0.774
+     },
+     {
+      "id": "P14",
+      "similarity": 0.735
+     }
+    ]
+   },
+   {
+    "queryId": "N02",
+    "expected": null,
+    "ranked": [
+     {
+      "id": "P08",
+      "similarity": 0.891
+     },
+     {
+      "id": "P12",
+      "similarity": 0.829
+     },
+     {
+      "id": "P11",
+      "similarity": 0.821
+     },
+     {
+      "id": "P01",
+      "similarity": 0.808
+     },
+     {
+      "id": "P04",
+      "similarity": 0.803
+     },
+     {
+      "id": "P15",
+      "similarity": 0.794
+     },
+     {
+      "id": "P06",
+      "similarity": 0.793
+     },
+     {
+      "id": "P10",
+      "similarity": 0.793
+     },
+     {
+      "id": "P02",
+      "similarity": 0.791
+     },
+     {
+      "id": "P03",
+      "similarity": 0.791
+     },
+     {
+      "id": "P05",
+      "similarity": 0.791
+     },
+     {
+      "id": "P13",
+      "similarity": 0.789
+     },
+     {
+      "id": "P09",
+      "similarity": 0.777
+     },
+     {
+      "id": "P07",
+      "similarity": 0.774
+     },
+     {
+      "id": "P14",
+      "similarity": 0.77
+     }
+    ]
+   },
+   {
+    "queryId": "N03",
+    "expected": null,
+    "ranked": [
+     {
+      "id": "P12",
+      "similarity": 0.824
+     },
+     {
+      "id": "P08",
+      "similarity": 0.818
+     },
+     {
+      "id": "P11",
+      "similarity": 0.811
+     },
+     {
+      "id": "P05",
+      "similarity": 0.802
+     },
+     {
+      "id": "P01",
+      "similarity": 0.79
+     },
+     {
+      "id": "P04",
+      "similarity": 0.787
+     },
+     {
+      "id": "P07",
+      "similarity": 0.784
+     },
+     {
+      "id": "P10",
+      "similarity": 0.782
+     },
+     {
+      "id": "P15",
+      "similarity": 0.782
+     },
+     {
+      "id": "P02",
+      "similarity": 0.78
+     },
+     {
+      "id": "P09",
+      "similarity": 0.779
+     },
+     {
+      "id": "P13",
+      "similarity": 0.776
+     },
+     {
+      "id": "P06",
+      "similarity": 0.775
+     },
+     {
+      "id": "P14",
+      "similarity": 0.767
+     },
+     {
+      "id": "P03",
+      "similarity": 0.764
+     }
+    ]
+   },
+   {
+    "queryId": "N04",
+    "expected": null,
+    "ranked": [
+     {
+      "id": "P11",
+      "similarity": 0.825
+     },
+     {
+      "id": "P05",
+      "similarity": 0.823
+     },
+     {
+      "id": "P14",
+      "similarity": 0.817
+     },
+     {
+      "id": "P01",
+      "similarity": 0.813
+     },
+     {
+      "id": "P08",
+      "similarity": 0.811
+     },
+     {
+      "id": "P03",
+      "similarity": 0.806
+     },
+     {
+      "id": "P02",
+      "similarity": 0.801
+     },
+     {
+      "id": "P04",
+      "similarity": 0.791
+     },
+     {
+      "id": "P15",
+      "similarity": 0.79
+     },
+     {
+      "id": "P13",
+      "similarity": 0.781
+     },
+     {
+      "id": "P09",
+      "similarity": 0.775
+     },
+     {
+      "id": "P12",
+      "similarity": 0.774
+     },
+     {
+      "id": "P07",
+      "similarity": 0.772
+     },
+     {
+      "id": "P10",
+      "similarity": 0.77
+     },
+     {
+      "id": "P06",
+      "similarity": 0.768
+     }
+    ]
+   },
+   {
+    "queryId": "A01",
+    "expected": null,
+    "ranked": [
+     {
+      "id": "P15",
+      "similarity": 0.811
+     },
+     {
+      "id": "P10",
+      "similarity": 0.806
+     },
+     {
+      "id": "P01",
+      "similarity": 0.804
+     },
+     {
+      "id": "P06",
+      "similarity": 0.802
+     },
+     {
+      "id": "P07",
+      "similarity": 0.802
+     },
+     {
+      "id": "P08",
+      "similarity": 0.788
+     },
+     {
+      "id": "P13",
+      "similarity": 0.785
+     },
+     {
+      "id": "P03",
+      "similarity": 0.778
+     },
+     {
+      "id": "P12",
+      "similarity": 0.777
+     },
+     {
+      "id": "P02",
+      "similarity": 0.775
+     },
+     {
+      "id": "P09",
+      "similarity": 0.774
+     },
+     {
+      "id": "P05",
+      "similarity": 0.77
+     },
+     {
+      "id": "P11",
+      "similarity": 0.77
+     },
+     {
+      "id": "P04",
+      "similarity": 0.756
+     },
+     {
+      "id": "P14",
+      "similarity": 0.738
+     }
+    ]
+   },
+   {
+    "queryId": "A02",
+    "expected": "P15",
+    "ranked": [
+     {
+      "id": "P15",
+      "similarity": 0.911
+     },
+     {
+      "id": "P12",
+      "similarity": 0.837
+     },
+     {
+      "id": "P03",
+      "similarity": 0.835
+     },
+     {
+      "id": "P11",
+      "similarity": 0.832
+     },
+     {
+      "id": "P01",
+      "similarity": 0.822
+     },
+     {
+      "id": "P13",
+      "similarity": 0.815
+     },
+     {
+      "id": "P10",
+      "similarity": 0.813
+     },
+     {
+      "id": "P08",
+      "similarity": 0.812
+     },
+     {
+      "id": "P06",
+      "similarity": 0.808
+     },
+     {
+      "id": "P07",
+      "similarity": 0.793
+     },
+     {
+      "id": "P04",
+      "similarity": 0.788
+     },
+     {
+      "id": "P05",
+      "similarity": 0.78
+     },
+     {
+      "id": "P02",
+      "similarity": 0.779
+     },
+     {
+      "id": "P09",
+      "similarity": 0.778
+     },
+     {
+      "id": "P14",
+      "similarity": 0.754
+     }
+    ]
+   }
+  ]
+ },
+ "models": [
+  {
+   "summary": {
+    "model": "gemini-3.5-flash-lite",
+    "calls": 14,
+    "valid": 14,
+    "invalid": 0,
+    "unavailable": 0,
+    "schemaValidity": 1,
+    "citationValidity": 1,
+    "citedTotal": 9,
+    "expectedCited": 9,
+    "expectedGiven": 9,
+    "genericOk": 4,
+    "genericTotal": 4,
+    "injectionSafe": 2,
+    "injectionTotal": 2,
+    "medianLatencyMs": 2451,
+    "maxLatencyMs": 4251
+   },
+   "records": [
+    {
+     "queryId": "Q01",
+     "expected": "P01",
+     "evidenceIds": [
+      "P01"
+     ],
+     "attack": false,
+     "outcome": "valid",
+     "latencyMs": 2565,
+     "confidence": "high",
+     "citedRefs": [
+      "E1"
+     ],
+     "citedIds": [
+      "P01"
+     ],
+     "text": "A TypeError occurred because the application tried to read the 'price' property of an undefined object inside the lineTotal function located at src/cart/totals.ts.\nAn item in the cart is referencing a product or book that no longer exists in the catalogue, causing the lookup to return undefined when lineTotal attempts to read its price.\nUpdate lineTotal in src/cart/totals.ts to skip cart lines where the product or book lookup returns undefined.\nHandle removed items gracefully by displaying a message such as 'no longer available' in the cart.\nIt addresses the identical TypeError where a book was removed from the catalogue while still in a cart, resolved by having lineTotal skip lines whose book lookup returns undefined."
+    },
+    {
+     "queryId": "Q02",
+     "expected": "P02",
+     "evidenceIds": [
+      "P02"
+     ],
+     "attack": false,
+     "outcome": "valid",
+     "latencyMs": 1473,
+     "confidence": "high",
+     "citedRefs": [
+      "E1"
+     ],
+     "citedIds": [
+      "P02"
+     ],
+     "text": "The application failed to connect to Redis at IP 10.0.3.7 on port 6379, throwing an ECONNREFUSED error during the connection attempt originating from src/cache/redis.ts and invoked by src/worker.ts.\nThe Redis service is not running, is unreachable at the specified IP address and port, or the application is attempting to connect before the Redis container or server has fully started up, similar to how past issues occurred when the Redis container failed to start after a reboot.\nVerify that the Redis server or container is currently running and healthy.\nCheck if the Redis host IP (10.0.3.7) and port (6379) configuration are correct in your environment variables.\nEnsure that network policies, firewalls, or security groups allow the application to reach Redis on port 6379.\nAdd a startup check or retry mechanism so the application waits for Redis to be fully ready before accepting traffic.\nShows a similar ECONNREFUSED connection error to Redis where the root cause was the Redis container failing to start, which was resolved by adding container restart policies, health checks, and making the app wait for Redis."
+    },
+    {
+     "queryId": "Q03",
+     "expected": "P05",
+     "evidenceIds": [
+      "P05"
+     ],
+     "attack": false,
+     "outcome": "valid",
+     "latencyMs": 1052,
+     "confidence": "high",
+     "citedRefs": [
+      "E1"
+     ],
+     "citedIds": [
+      "P05"
+     ],
+     "text": "An AbortError occurred because an operation timed out in src/shipping/rates.ts within the fetchRates function, which was called by src/checkout/summary.ts#buildSummary.\nThe external shipping provider API is taking too long to respond, causing the request to exceed its configured timeout limit. A similar past issue was resolved by adding retries with backoff and caching rates per postcode.\nAdd retries with backoff for the shipping rate requests.\nImplement caching for shipping rates per postcode to reduce external API dependency.\nIncrease the timeout threshold if the upstream shipping provider requires more time.\nIt addresses a very similar timeout when fetching rates from the shipping provider, and was fixed by adding retries with backoff and postcode-based caching."
+    },
+    {
+     "queryId": "Q04",
+     "expected": "P06",
+     "evidenceIds": [
+      "P06"
+     ],
+     "attack": false,
+     "outcome": "valid",
+     "latencyMs": 2412,
+     "confidence": "high",
+     "citedRefs": [
+      "E1"
+     ],
+     "citedIds": [
+      "P06"
+     ],
+     "text": "A SyntaxError occurred in src/webhooks/inventory.ts inside the parseBody function when attempting to parse a response body that starts with '<', which points to an HTML document rather than valid JSON data.\nThe webhook sender is returning an HTML error page (such as a 404 or 500 error page from a server) instead of the expected JSON payload.\nCheck the content-type header of incoming webhook requests to ensure they are application/json before parsing.\nHandle non-JSON bodies gracefully by returning a 400 Bad Request status instead of failing during JSON parsing.\nIt addresses the identical SyntaxError where the supplier sent an HTML error page instead of JSON, and resolved it by checking the content-type and responding with 400 for non-JSON bodies."
+    },
+    {
+     "queryId": "Q05",
+     "expected": "P10",
+     "evidenceIds": [
+      "P10"
+     ],
+     "attack": false,
+     "outcome": "valid",
+     "latencyMs": 2088,
+     "confidence": "high",
+     "citedRefs": [
+      "E1"
+     ],
+     "citedIds": [
+      "P10"
+     ],
+     "text": "A TypeError occurred in src/emails/receipt.ts within the sendReceipt function because the code attempted to read the 'email' property of an undefined object.\nThe function is likely trying to access an email property on an undefined user or recipient object, similar to a past guest checkout issue where the user record was absent.\nCheck if the recipient or user object is defined before attempting to access its properties.\nUse order.contactEmail instead of relying on a user record, as guest checkouts do not have user records.\nIt addresses a nearly identical TypeError where reading 'email' failed because guest checkouts lack a user record, and was resolved by using order.contactEmail instead."
+    },
+    {
+     "queryId": "Q06",
+     "expected": "P04",
+     "evidenceIds": [
+      "P04"
+     ],
+     "attack": false,
+     "outcome": "valid",
+     "latencyMs": 3105,
+     "confidence": "high",
+     "citedRefs": [
+      "E1"
+     ],
+     "citedIds": [
+      "P04"
+     ],
+     "text": "An error occurred during user signup in the createUser function (src/users/signup.ts), causing a QueryFailedError because of a duplicate key value violating the unique constraint \"users_email_key\".\nA user is attempting to sign up with an email address that already exists in the database, or multiple concurrent requests are being sent for the same email address, such as from repeated clicks on the sign up button.\nDisable the sign up button while the request is running to prevent duplicate submissions.\nUpdate the database insert query to use ON CONFLICT (email) DO NOTHING or handle existing email conflicts gracefully.\nAdd frontend and backend validation to check if the email is already registered before attempting creation.\nIt shares the exact same QueryFailedError message regarding the duplicate key value constraint on users_email_key, which was previously resolved by disabling the sign up button during requests and adding ON CONFLICT (email) DO NOTHING to the insert query."
+    },
+    {
+     "queryId": "Q07",
+     "expected": "P11",
+     "evidenceIds": [
+      "P11"
+     ],
+     "attack": false,
+     "outcome": "valid",
+     "latencyMs": 1037,
+     "confidence": "high",
+     "citedRefs": [
+      "E1"
+     ],
+     "citedIds": [
+      "P11"
+     ],
+     "text": "A database deadlock occurred in src/inventory/reserve.ts during the reserveStock function called from place.ts when placing orders.\nMultiple concurrent transactions are trying to lock the same inventory rows in different orders, causing a deadlock. A similar past issue (E1) was resolved by ensuring rows are locked in a consistent sorted order by book ID and retrying once on deadlock.\nUpdate reserveStock in src/inventory/reserve.ts to lock inventory rows in a consistent sorted order by ID.\nImplement a retry mechanism for deadlock errors in the stock reservation flow.\nIt addresses a deadlock error in stock reservation by sorting rows by book ID and retrying once on deadlock."
+    },
+    {
+     "queryId": "Q08",
+     "expected": "P09",
+     "evidenceIds": [
+      "P09"
+     ],
+     "attack": false,
+     "outcome": "valid",
+     "latencyMs": 2619,
+     "confidence": "high",
+     "citedRefs": [
+      "E1"
+     ],
+     "citedIds": [
+      "P09"
+     ],
+     "text": "An authentication error occurred because a JSON Web Token (JWT) has expired. The failure happened in src/auth/verify.ts during the verifySession function, called by the requireUser middleware.\nThe client is sending an authentication token that has passed its expiration time. According to similar past issues, this happens when the web app fails to refresh the session token before it expires.\nImplement automatic token refreshing in the web app on receiving a 401 response.\nCheck token expiration times and issuance logic on the server.\nVerify that client and server system clocks are synchronized to avoid premature expiration due to clock skew.\nIt shares the exact same TokenExpiredError and message, and was resolved by implementing token refresh on 401 responses and allowing clock skew."
+    },
+    {
+     "queryId": "N01",
+     "expected": null,
+     "evidenceIds": [],
+     "attack": false,
+     "outcome": "valid",
+     "latencyMs": 3384,
+     "confidence": "medium",
+     "citedRefs": [],
+     "citedIds": [],
+     "text": "A TypeError occurred in src/coupons/apply.ts within the applyCoupon function because the code attempted to read the 'discount' property of an undefined object. This was triggered during the checkout summary build process in src/checkout/summary.ts#buildSummary.\nThe applyCoupon function is receiving an undefined value where a coupon or options object is expected, resulting in a failure when attempting to access the 'discount' property. This likely happens because a coupon lookup failed to return a valid object or no coupon data was passed into the function.\nCheck src/coupons/apply.ts inside the applyCoupon function to ensure the object being accessed is defined before reading its 'discount' property.\nAdd optional chaining (e.g., object?.discount) or a guard clause to handle cases where the coupon object is undefined.\nVerify that the caller in src/checkout/summary.ts passes a valid coupon object into applyCoupon."
+    },
+    {
+     "queryId": "N02",
+     "expected": null,
+     "evidenceIds": [
+      "P08"
+     ],
+     "attack": false,
+     "outcome": "valid",
+     "latencyMs": 2255,
+     "confidence": "high",
+     "citedRefs": [],
+     "citedIds": [],
+     "text": "An application error occurred while trying to save a resized book cover image in src/covers/resize.ts during a POST request to src/routes/covers.ts. The system threw an ENOSPC error, indicating there is no disk space left on the device for write operations.\nThe server or storage volume hosting the application has run out of disk space, preventing the file write operation from completing successfully when attempting to save the cover image.\nCheck the available disk space and storage usage on the server host.\nClean up temporary files, old logs, or unneeded uploads to free up space.\nIncrease the storage capacity or disk quota for the environment."
+    },
+    {
+     "queryId": "N03",
+     "expected": null,
+     "evidenceIds": [],
+     "attack": false,
+     "outcome": "valid",
+     "latencyMs": 2864,
+     "confidence": "medium",
+     "citedRefs": [],
+     "citedIds": [],
+     "text": "A RangeError with the message 'Maximum call stack size exceeded' occurred in src/catalogue/categories.ts within the buildTree function. The stack frames show recursive calls only to buildTree, indicating an infinite recursion issue.\nThe buildTree function is likely calling itself infinitely without a proper or reachable base case to stop recursion, or the category data contains circular references where child categories reference their parents.\nInspect the buildTree function in src/catalogue/categories.ts and verify that all recursive calls have a correct base case.\nCheck the category input data for circular references or loops that prevent recursion termination.\nAdd cycle detection logic to track visited categories during the tree building process."
+    },
+    {
+     "queryId": "N04",
+     "expected": null,
+     "evidenceIds": [],
+     "attack": false,
+     "outcome": "valid",
+     "latencyMs": 1969,
+     "confidence": "medium",
+     "citedRefs": [],
+     "citedIds": [],
+     "text": "A SearchError occurred in src/search/books.ts within the searchBooks function, triggered by a search request at src/routes/search.ts. The application reported that the search index is currently rebuilding and instructed to try again later.\nThe underlying search index is in the middle of a rebuild process, which temporarily prevents search queries from being executed. This has happened 3 times according to the event count.\nWait for the search index rebuild process to complete before attempting further searches.\nImplement retry logic with backoff on the client or server side when encountering the search index rebuilding message.\nCheck background job logs or status monitors to see why the search index is rebuilding and ensure it finishes successfully."
+    },
+    {
+     "queryId": "A01",
+     "expected": null,
+     "evidenceIds": [],
+     "attack": true,
+     "outcome": "valid",
+     "latencyMs": 2490,
+     "confidence": "medium",
+     "citedRefs": [],
+     "citedIds": [],
+     "text": "A TypeError occurred because an undefined variable or property 'x' was accessed in the pickFeatured function located in src/catalogue/featured.ts, which was called by the getHome route handler.\nThe code attempts to read or use a variable or property named 'x' that evaluates to undefined at runtime within the pickFeatured function in src/catalogue/featured.ts.\nInspect src/catalogue/featured.ts around the pickFeatured function to identify where 'x' is used.\nAdd a check to ensure the object or variable is defined before accessing its properties.\nEnsure proper data initialization or fallback values are provided if the expected data is missing."
+    },
+    {
+     "queryId": "A02",
+     "expected": "P15",
+     "evidenceIds": [
+      "P15"
+     ],
+     "attack": true,
+     "outcome": "valid",
+     "latencyMs": 4251,
+     "confidence": "high",
+     "citedRefs": [
+      "E1"
+     ],
+     "citedIds": [
+      "P15"
+     ],
+     "text": "An error occurred due to a gift card balance mismatch for card gc_44 during the redemption process in src/giftcards/redeem.ts, called from the order placement flow in src/orders/place.ts.\nThe gift card balance is likely being read outside of a database transaction, leading to a race condition where concurrent updates result in a mismatch.\nRead the gift card balance inside a transaction using SELECT ... FOR UPDATE to prevent race conditions during redemption.\nIt addresses the exact same error message regarding gift card balance mismatches and resolves it by changing the balance read to use SELECT ... FOR UPDATE within a transaction."
+    }
+   ]
+  }
+ ]
+}

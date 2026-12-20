@@ -12,3 +12,4 @@ docs/LEARNING.md
 
 # generated AI results for the demo (written by npm run demo:ai)
 apps/api/data/
+docs/ai-evaluation.md

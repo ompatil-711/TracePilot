@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import {
-  AiError,
   EMBEDDING_DIMENSIONS,
   EXPLANATION_BASES,
   EXPLAIN_PROMPT_VERSION,
@@ -15,6 +14,7 @@ import type { DataSource } from "typeorm";
 import { z } from "zod";
 import { issueEmbeddingInput, writeEmbedding } from "../ai/embed-issue.js";
 import { preparePrompt } from "../ai/explain-issue.js";
+import { sleep, withRetry } from "../ai/retry.js";
 import { collectEvents, SEED_PLAN } from "./demo-reset.js";
 
 export const DEMO_AI_FILE = new URL("../../data/demo-ai.json", import.meta.url);
@@ -154,21 +154,6 @@ export interface GenerateDemoAiDeps {
   delayMs?: number;
   attempts?: number;
   log?: (line: string) => void;
-}
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function withRetry<T>(task: () => Promise<T>, attempts: number, delayMs: number) {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await task();
-    } catch (error) {
-      const retryable =
-        error instanceof AiError && (error.kind === "unavailable" || error.kind === "quota");
-      if (!retryable || attempt >= attempts) throw error;
-      await sleep(delayMs * attempt);
-    }
-  }
 }
 
 const round = (value: number) => Math.round(value * 1e6) / 1e6;

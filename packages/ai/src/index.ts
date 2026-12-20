@@ -34,6 +34,7 @@ export {
   modelAnswerSchema,
   rankEvidence,
   resolveCitations,
+  stripRefs,
 } from "./explain.js";
 export type {
   Citation,

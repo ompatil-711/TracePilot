@@ -80,7 +80,8 @@ export function IssueScreen() {
       <>
         <Hint id="issue">
           Secrets in this error were removed before it was stored. Try Resolve: if the error happens
-          again, TracePilot reopens the issue by itself.
+          again, TracePilot reopens the issue by itself. On the checkout error, the AI explanation
+          below cites an older fixed issue with the same cause.
         </Hint>
         <IssueDetailView
           detail={detail.data}
