@@ -9,6 +9,7 @@ import {
   safeNext,
 } from "../auth/auth-logic";
 import { useLogin, useSession, useSignup } from "../auth/session";
+import { LogoTile } from "../components/Logo";
 import { ServerStatus } from "../wake/ServerStatus";
 import { useWake } from "../wake/WakeProvider";
 
@@ -102,6 +103,7 @@ function AuthShell({
   return (
     <section className="page py-12 sm:py-16">
       <div className="mx-auto max-w-md">
+        <LogoTile className="mb-6 size-14" />
         <h1 className="text-[clamp(28px,3vw,36px)] text-ink">{title}</h1>
         <p className="mt-2 text-[15px] text-ink-soft">{lead}</p>
         {phase !== "ready" ? (

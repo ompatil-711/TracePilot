@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <title>TracePilot</title>
+  <rect width="48" height="48" rx="11" fill="#111214" />
+  <g transform="translate(5.6 5.6) scale(1.15)" stroke-width="1.6" stroke-linejoin="round">
+    <path fill="#f7f8f8" stroke="#f7f8f8" d="M16 3.2 29.2 9.8V13L16 8.8 2.8 13V9.8Z" />
+    <path fill="#2dd4bf" stroke="#2dd4bf" d="M13 14 16 13 19 14 18 20.5H14Z" />
+    <circle fill="#2dd4bf" cx="16" cy="27" r="3.1" />
+  </g>
+</svg>

@@ -2,12 +2,12 @@ import { Link, NavLink, Outlet, ScrollRestoration } from "react-router";
 import { useSession, wasSignedIn } from "../auth/session";
 import { useScrolled } from "../lib/use-reveal";
 import { useWake, WakeProvider } from "../wake/WakeProvider";
-import { Logo } from "./Logo";
+import { Logo, LogoMark } from "./Logo";
 
 const SOURCE = "https://github.com/ompatil-711/TracePilot";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
-  `inline-flex min-h-9 items-center rounded-full px-3 text-[14px] transition-colors duration-150 ${
+  `inline-flex min-h-9 items-center rounded-full px-3 text-[14px] whitespace-nowrap transition-colors duration-150 ${
     isActive ? "text-ink" : "text-ink-soft hover:bg-sheet-strong hover:text-ink"
   }`;
 
@@ -55,27 +55,26 @@ export function Layout() {
           }`}
         >
           <nav aria-label="Main" className="page flex min-h-16 items-center gap-4">
-            <Link
-              to="/"
-              className="mr-auto inline-flex min-h-10 items-center gap-2.5 text-[17px] font-medium tracking-tight"
-            >
+            <Link to="/" className="mr-auto inline-flex min-h-10 items-center">
               <Logo />
-              TracePilot
             </Link>
             <div className="flex items-center gap-1">
-              <NavLink to="/" end className={(state) => `${navClass(state)} max-sm:hidden`}>
+              <NavLink to="/" end className={(state) => `${navClass(state)} max-md:hidden`}>
                 Home
               </NavLink>
               <NavLink to="/demo" end className={navClass}>
                 Demo
               </NavLink>
               <DashboardLink />
-              <a href={SOURCE} className={`${navClass({ isActive: false })} max-sm:hidden`}>
+              <a href={SOURCE} className={`${navClass({ isActive: false })} max-md:hidden`}>
                 GitHub
               </a>
               <AccountLink />
-              <span aria-hidden="true" className="mx-2 h-4 w-px bg-rule-strong max-sm:hidden" />
-              <Link to="/demo" className="btn btn-primary min-h-9 px-3.5 text-[13px]">
+              <span aria-hidden="true" className="mx-2 h-4 w-px bg-rule-strong max-md:hidden" />
+              <Link
+                to="/demo"
+                className="btn btn-primary min-h-9 px-3.5 text-[13px] whitespace-nowrap max-md:hidden"
+              >
                 Try the demo
               </Link>
             </div>
@@ -88,7 +87,8 @@ export function Layout() {
         <footer className="border-t border-rule">
           <div className="page flex flex-col gap-3 py-8 text-[14px] text-ink-soft sm:flex-row sm:items-center sm:justify-between">
             <p className="flex items-center gap-2.5">
-              <Logo />© 2026 Om Patil. The demo runs a sample shop on the live TracePilot pipeline.
+              <LogoMark className="size-6" />© 2026 Om Patil. The demo runs a sample shop on the
+              live TracePilot pipeline.
             </p>
             <a className="link" href={SOURCE}>
               Source on GitHub

@@ -1,3 +1,5 @@
+<img src="apps/web/public/favicon.svg" alt="TracePilot logo" width="72" height="72" />
+
 # TracePilot
 
 Error tracking for Node.js apps. TracePilot collects errors from your app, removes secrets before they are stored, groups repeats of the same bug into one issue, and explains a new error using similar issues you have already fixed.
